@@ -1,0 +1,81 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "justjavac/quickjs_test262"
+
+import {
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub fn collect_test_files(String) -> Array[String] raise
+
+pub fn join_path(String, String) -> String
+
+pub fn parse_frontmatter(String) -> TestMetadata
+
+pub fn run_test_files(Array[String], String, mode? : RunMode, limit? : Int32, verbose? : Bool) -> RunSummary
+
+pub fn run_test_source(String, String, HarnessCache, mode? : RunMode) -> TestOutcome
+
+pub fn skip_reason(String, String, TestMetadata) -> String?
+
+// Errors
+
+// Types and methods
+pub struct HarnessCache {
+  harness_dir : String
+  files : Map[String, String]
+}
+pub fn HarnessCache::insert(Self, String, String) -> Unit
+pub fn HarnessCache::load(Self, String) -> String raise
+pub fn HarnessCache::new(String) -> Self
+
+#derive(Eq, @debug.Debug)
+pub(all) struct NegativeSpec {
+  phase : String
+  error_type : String
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum RunMode {
+  Default
+  Strict
+  Both
+}
+
+#derive(@debug.Debug)
+pub(all) struct RunSummary {
+  mut total : Int32
+  mut passed : Int32
+  mut failed : Int32
+  mut skipped : Int32
+  skip_reasons : Map[String, Int32]
+  failures : Array[TestFailure]
+}
+pub fn RunSummary::new() -> Self
+
+#derive(Eq, @debug.Debug)
+pub(all) struct TestFailure {
+  path : String
+  message : String
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct TestMetadata {
+  flags : Array[String]
+  includes : Array[String]
+  features : Array[String]
+  negative : NegativeSpec?
+}
+pub fn TestMetadata::has_feature(Self, String) -> Bool
+pub fn TestMetadata::has_flag(Self, String) -> Bool
+
+#derive(Eq, @debug.Debug)
+pub(all) enum TestOutcome {
+  Passed
+  Skipped(String)
+  Failed(String)
+}
+
+// Type aliases
+
+// Traits

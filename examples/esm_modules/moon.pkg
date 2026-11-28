@@ -1,0 +1,8 @@
+import {
+  "justjavac/quickjs",
+  "moonbitlang/core/env",
+}
+
+supported_targets = "+native"
+
+pkgtype(kind: "executable")

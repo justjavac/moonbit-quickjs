@@ -63,3 +63,16 @@ extern "C" fn quickjs_runtime_is_job_pending(runtime : Runtime) -> Bool = "moonb
 /// Runs one pending job from the QuickJS job queue.
 #borrow(runtime)
 extern "C" fn quickjs_runtime_execute_pending_job(runtime : Runtime) -> Int32 = "moonbit_quickjs_runtime_execute_pending_job"
+
+///|
+/// Enables filesystem ES module loading on this runtime.
+#borrow(runtime, base_dir)
+extern "C" fn quickjs_runtime_enable_fs_module_loader(
+  runtime : Runtime,
+  base_dir : Bytes,
+) -> Unit = "moonbit_quickjs_runtime_enable_fs_module_loader"
+
+///|
+/// Disables ES module loading on this runtime.
+#borrow(runtime)
+extern "C" fn quickjs_runtime_disable_module_loader(runtime : Runtime) -> Unit = "moonbit_quickjs_runtime_disable_module_loader"

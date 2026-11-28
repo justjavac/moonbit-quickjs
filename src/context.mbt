@@ -315,3 +315,24 @@ pub fn Context::to_bool(self : Context, value : Value) -> Bool {
 pub fn Context::to_string_lossy(self : Context, value : Value) -> String {
   @ffi.from_cstr(quickjs_value_to_string_lossy(self, value))
 }
+
+///|
+/// Returns the state of a JavaScript Promise (`promise_state_pending`,
+/// `promise_state_fulfilled`, `promise_state_rejected`), or `-1` if `value` is
+/// not a Promise.
+pub fn Context::promise_state(self : Context, value : Value) -> Int32 {
+  quickjs_value_promise_state(self, value)
+}
+
+///|
+/// Returns the fulfilled value or rejection reason of a settled Promise, or
+/// `undefined` if `value` is not a Promise. The caller owns the returned handle.
+pub fn Context::promise_result(self : Context, value : Value) -> Value {
+  quickjs_value_promise_result(self, value)
+}
+
+///|
+/// Detaches a JavaScript `ArrayBuffer` value in place.
+pub fn Context::detach_array_buffer(self : Context, value : Value) -> Unit {
+  quickjs_value_detach_array_buffer(self, value)
+}

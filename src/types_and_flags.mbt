@@ -130,3 +130,15 @@ pub let eval_flag_backtrace_barrier : Int32 = 1 << 6
 /// execution semantics, such as scheduling Promise jobs that the host will
 /// later drive with `Runtime::execute_pending_job()`.
 pub let eval_flag_async : Int32 = 1 << 7
+
+///|
+/// Indicates a JavaScript Promise that is still pending.
+pub let promise_state_pending : Int32 = 0
+
+///|
+/// Indicates a JavaScript Promise that has been fulfilled with a value.
+pub let promise_state_fulfilled : Int32 = 1
+
+///|
+/// Indicates a JavaScript Promise that has been rejected with a reason.
+pub let promise_state_rejected : Int32 = 2

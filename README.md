@@ -166,6 +166,20 @@ moon -C examples run error_handling
 moon -C examples run pending_jobs
 ```
 
+## Test262 Runner
+
+A cross-platform MoonBit runner for the official
+[TC39 Test262](https://github.com/tc39/test262) conformance suite lives under
+[`test262/`](./test262):
+
+```text
+git clone --depth 1 https://github.com/tc39/test262.git target/test262
+moon run --release test262/cmd/main -- language/expressions/addition built-ins/JSON
+```
+
+See [test262/README.md](./test262/README.md) for all options and sparse-checkout
+instructions.
+
 ## Development
 
 Useful commands while working on the package:
@@ -182,8 +196,8 @@ python scripts/vendor_quickjs.py --check --source target/quickjs-src
 ## Vendored QuickJS C Sources
 
 `src/` contains the QuickJS engine sources from
-[bellard/quickjs](https://github.com/bellard/quickjs.git), version `2025-09-13`
-(commit `d7ae12ae71dfd6ab2997527d295014a8996fa0f9`). They are listed in
+[bellard/quickjs](https://github.com/bellard/quickjs.git), version `2026-06-04`
+(commit `3d5e064e9dd67c70f7962836505a7fa067bf0a4e`). They are listed in
 `src/moon.pkg` under `native-stub`, so `moon` compiles and links them together
 with `stub.c` for every native build.
 
@@ -206,7 +220,7 @@ To refresh the vendored sources from an upstream checkout:
 
 ```text
 git clone https://github.com/bellard/quickjs.git target/quickjs-src
-git -C target/quickjs-src checkout d7ae12ae71dfd6ab2997527d295014a8996fa0f9
+git -C target/quickjs-src checkout 3d5e064e9dd67c70f7962836505a7fa067bf0a4e
 python scripts/vendor_quickjs.py --source target/quickjs-src
 moon test --target native
 ```

@@ -127,3 +127,27 @@ extern "C" fn quickjs_value_to_string_lossy(
   context : Context,
   value : Value,
 ) -> Bytes = "moonbit_quickjs_value_to_string_lossy"
+
+///|
+/// Returns the Promise state (`0` pending, `1` fulfilled, `2` rejected, or `-1` if not a Promise).
+#borrow(context, value)
+extern "C" fn quickjs_value_promise_state(
+  context : Context,
+  value : Value,
+) -> Int32 = "moonbit_quickjs_value_promise_state"
+
+///|
+/// Returns the fulfilled value or rejection reason of a settled Promise.
+#borrow(context, value)
+extern "C" fn quickjs_value_promise_result(
+  context : Context,
+  value : Value,
+) -> Value = "moonbit_quickjs_value_promise_result"
+
+///|
+/// Detaches a JavaScript `ArrayBuffer`.
+#borrow(context, value)
+extern "C" fn quickjs_value_detach_array_buffer(
+  context : Context,
+  value : Value,
+) -> Unit = "moonbit_quickjs_value_detach_array_buffer"

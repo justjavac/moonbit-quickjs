@@ -24,7 +24,7 @@ Usage:
 
 ```text
 git clone https://github.com/bellard/quickjs.git target/quickjs-src
-git -C target/quickjs-src checkout d7ae12ae71dfd6ab2997527d295014a8996fa0f9
+git -C target/quickjs-src checkout 3d5e064e9dd67c70f7962836505a7fa067bf0a4e
 python scripts/vendor_quickjs.py --source target/quickjs-src
 python scripts/vendor_quickjs.py --check --source target/quickjs-src
 moon test --target native

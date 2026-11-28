@@ -129,3 +129,25 @@ pub fn Runtime::execute_pending_job(self : Runtime) -> Int32 {
 pub fn Runtime::new_context(self : Runtime) -> Context {
   Context::new(self)
 }
+
+///|
+/// Enables filesystem ES module loading for static `import` and dynamic
+/// `import(...)` statements in contexts owned by this runtime.
+///
+/// Relative specifiers (`./...`, `../...`) are resolved against the importing
+/// module's `filename`. When `base_dir` is non-empty, bare relative specifiers
+/// from an entry without a directory component are resolved under `base_dir`.
+/// JSON modules (`with { type: "json" }`) and `import.meta.url` / `import.meta.main`
+/// are also supported.
+pub fn Runtime::enable_fs_module_loader(
+  self : Runtime,
+  base_dir~ : String = "",
+) -> Unit {
+  quickjs_runtime_enable_fs_module_loader(self, @ffi.to_cstr(base_dir))
+}
+
+///|
+/// Disables any previously registered ES module loader on this runtime.
+pub fn Runtime::disable_module_loader(self : Runtime) -> Unit {
+  quickjs_runtime_disable_module_loader(self)
+}

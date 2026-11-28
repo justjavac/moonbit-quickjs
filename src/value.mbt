@@ -218,3 +218,23 @@ pub fn Value::to_bool(self : Value, context : Context) -> Bool {
 pub fn Value::to_string_lossy(self : Value, context : Context) -> String {
   context.to_string_lossy(self)
 }
+
+///|
+/// Returns the state of this Promise value (`promise_state_pending`,
+/// `promise_state_fulfilled`, `promise_state_rejected`), or `-1` if not a Promise.
+pub fn Value::promise_state(self : Value, context : Context) -> Int32 {
+  context.promise_state(self)
+}
+
+///|
+/// Returns the fulfilled value or rejection reason of this Promise value.
+/// The caller owns the returned handle and should destroy it after use.
+pub fn Value::promise_result(self : Value, context : Context) -> Value {
+  context.promise_result(self)
+}
+
+///|
+/// Detaches this `ArrayBuffer` value in place.
+pub fn Value::detach_array_buffer(self : Value, context : Context) -> Unit {
+  context.detach_array_buffer(self)
+}

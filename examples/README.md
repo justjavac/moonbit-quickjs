@@ -9,6 +9,7 @@ moon -C examples run basic_eval
 moon -C examples run json_bridge
 moon -C examples run error_handling
 moon -C examples run pending_jobs
+moon -C examples run esm_modules
 ```
 
 ## `basic_eval`
