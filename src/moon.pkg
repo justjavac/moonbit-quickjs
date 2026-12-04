@@ -8,6 +8,7 @@ supported_targets = "+native"
 // being linked from a prebuilt quickjs.lib / libquickjs.a. Every stub is
 // compiled by moon's native backend and linked into the final executable.
 // See scripts/vendor_quickjs.py for how these sources are produced.
+
 options(
   "native-stub": [
     "stub.c",
