@@ -6,9 +6,9 @@ test "runtime settings and pending jobs" {
   defer context.destroy()
 
   runtime.set_info("moonbit-quickjs tests")
-  runtime.set_memory_limit(UInt64::extend_uint(64000000U))
-  runtime.set_gc_threshold(UInt64::extend_uint(8000000U))
-  runtime.set_max_stack_size(UInt64::extend_uint(1000000U))
+  runtime.set_memory_limit(64000000U.to_uint64())
+  runtime.set_gc_threshold(8000000U.to_uint64())
+  runtime.set_max_stack_size(1000000U.to_uint64())
   runtime.update_stack_top()
   runtime.set_can_block(false)
   runtime.set_can_block(true)
