@@ -19,6 +19,16 @@ extern "C" fn quickjs_context_eval(
 ) -> Value = "moonbit_quickjs_context_eval"
 
 ///|
+/// Defines a JavaScript global function backed by a MoonBit host callback.
+#borrow(context, name, dispatch, callback)
+extern "C" fn quickjs_context_define_host_function(
+  context : Context,
+  name : Bytes,
+  dispatch : FuncRef[((Bytes, Bytes) -> Bytes, Bytes, Bytes) -> Bytes],
+  callback : (Bytes, Bytes) -> Bytes,
+) -> Int32 = "moonbit_quickjs_context_define_host_function"
+
+///|
 /// Returns the current global object for the context.
 #borrow(context)
 extern "C" fn quickjs_context_get_global_object(context : Context) -> Value = "moonbit_quickjs_context_get_global_object"
