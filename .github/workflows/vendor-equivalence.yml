@@ -1,0 +1,75 @@
+name: Vendor script equivalence (temporary)
+
+on:
+  push:
+    branches: [script/vendor-mbtx]
+  workflow_dispatch:
+
+jobs:
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install MoonBit on Unix
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          curl -fsSL https://cli.moonbitlang.com/install/unix.sh | bash
+          echo "$HOME/.moon/bin" >> "$GITHUB_PATH"
+
+      - name: Install MoonBit on Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Set-ExecutionPolicy RemoteSigned -Scope CurrentUser
+          irm https://cli.moonbitlang.com/install/powershell.ps1 | iex
+          "$env:USERPROFILE\.moon\bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+
+      - name: Update MoonBit registry index
+        shell: bash
+        run: moon update
+
+      - name: Clone pinned QuickJS checkout
+        shell: bash
+        run: |
+          git clone --filter=blob:none https://github.com/bellard/quickjs.git target/quickjs-src
+          git -C target/quickjs-src checkout 3d5e064e9dd67c70f7962836505a7fa067bf0a4e
+
+      - name: Show tool versions
+        shell: bash
+        run: |
+          moon version --all
+          python --version
+
+      - name: Both scripts report checked-in files up to date
+        shell: bash
+        run: |
+          python scripts/vendor_quickjs.py --check --source target/quickjs-src
+          moon run scripts/vendor_quickjs.mbtx --check --source target/quickjs-src
+
+      - name: Both scripts produce byte-identical files from scratch
+        shell: bash
+        run: |
+          set -e
+          FILES="quickjs.c cutils.c dtoa.c libregexp.c libunicode.c cutils.h dtoa.h libregexp-opcode.h libregexp.h libunicode-table.h libunicode.h list.h quickjs-atom.h quickjs-opcode.h quickjs_build.h compat/msvc_compat.h compat/sys/time.h"
+          mkdir -p /tmp/vendor-baseline
+          cp -R src/native/. /tmp/vendor-baseline/
+
+          (cd src/native && rm -f $FILES)
+          python scripts/vendor_quickjs.py --source target/quickjs-src
+          diff -r /tmp/vendor-baseline src/native
+          cp src/native/quickjs_build.h /tmp/python-build.h
+          cp src/native/compat/msvc_compat.h /tmp/python-msvc.h
+
+          (cd src/native && rm -f $FILES)
+          moon run scripts/vendor_quickjs.mbtx --source target/quickjs-src
+          diff -r /tmp/vendor-baseline src/native
+          diff -u /tmp/python-build.h src/native/quickjs_build.h
+          diff -u /tmp/python-msvc.h src/native/compat/msvc_compat.h
+
+          echo "Python and .mbtx outputs are byte-identical on ${{ matrix.os }}"
