@@ -1,0 +1,188 @@
+#include "stub_internal.h"
+
+void moonbit_quickjs_context_finalize(void *self) {
+  moonbit_quickjs_context_t *context = self;
+  int32_t index;
+
+  if (context == NULL || context->magic != MOONBIT_QUICKJS_CONTEXT_MAGIC) {
+    return;
+  }
+
+  for (index = 0; index < context->host_callback_count; index++) {
+    moonbit_quickjs_host_callback_release(&context->host_callbacks[index]);
+  }
+  free(context->host_callbacks);
+  context->host_callbacks = NULL;
+  context->host_callback_count = 0;
+  context->host_callback_capacity = 0;
+
+  if (context->context != NULL && context->runtime_owner != NULL &&
+      context->runtime_owner->runtime != NULL) {
+    JS_SetContextOpaque(context->context, NULL);
+    JS_FreeContext(context->context);
+  }
+  context->context = NULL;
+  if (context->runtime_owner != NULL) {
+    moonbit_decref(context->runtime_owner);
+    context->runtime_owner = NULL;
+  }
+  context->magic = 0;
+}
+
+moonbit_quickjs_context_t *moonbit_quickjs_make_context(
+  JSContext *context,
+  moonbit_quickjs_runtime_t *runtime_owner
+) {
+  moonbit_quickjs_context_t *wrapped;
+
+  if (context == NULL || runtime_owner == NULL) {
+    abort();
+  }
+
+  wrapped = moonbit_make_external_object(
+    moonbit_quickjs_context_finalize,
+    sizeof(moonbit_quickjs_context_t)
+  );
+  wrapped->magic = MOONBIT_QUICKJS_CONTEXT_MAGIC;
+  wrapped->context = context;
+  wrapped->runtime_owner = runtime_owner;
+  wrapped->host_callbacks = NULL;
+  wrapped->host_callback_count = 0;
+  wrapped->host_callback_capacity = 0;
+  moonbit_incref(runtime_owner);
+  JS_SetContextOpaque(context, wrapped);
+  return wrapped;
+}
+
+MOONBIT_FFI_EXPORT moonbit_quickjs_context_t *moonbit_quickjs_context_new(
+  moonbit_quickjs_runtime_t *runtime
+) {
+  JSRuntime *rt = moonbit_quickjs_require_runtime(runtime);
+  return moonbit_quickjs_make_context(JS_NewContext(rt), runtime);
+}
+
+MOONBIT_FFI_EXPORT int32_t moonbit_quickjs_context_destroy(
+  moonbit_quickjs_context_t *context
+) {
+  moonbit_quickjs_context_finalize(context);
+  return 0;
+}
+
+MOONBIT_FFI_EXPORT moonbit_quickjs_value_t *moonbit_quickjs_context_eval(
+  moonbit_quickjs_context_t *context,
+  const char *code,
+  const char *filename,
+  int32_t flags
+) {
+  JSContext *ctx = moonbit_quickjs_require_context(context);
+  JSValue value = JS_Eval(ctx, code, strlen(code), filename, flags);
+  return moonbit_quickjs_make_value(value, context->runtime_owner);
+}
+
+MOONBIT_FFI_EXPORT moonbit_quickjs_value_t *moonbit_quickjs_context_get_global_object(
+  moonbit_quickjs_context_t *context
+) {
+  JSContext *ctx = moonbit_quickjs_require_context(context);
+  return moonbit_quickjs_make_value(JS_GetGlobalObject(ctx), context->runtime_owner);
+}
+
+MOONBIT_FFI_EXPORT moonbit_quickjs_value_t *moonbit_quickjs_context_get_exception(
+  moonbit_quickjs_context_t *context
+) {
+  JSContext *ctx = moonbit_quickjs_require_context(context);
+  return moonbit_quickjs_make_value(JS_GetException(ctx), context->runtime_owner);
+}
+
+MOONBIT_FFI_EXPORT moonbit_bytes_t moonbit_quickjs_context_exception_message(
+  moonbit_quickjs_context_t *context
+) {
+  JSContext *ctx = moonbit_quickjs_require_context(context);
+  JSValue exception = JS_GetException(ctx);
+  moonbit_bytes_t bytes = moonbit_quickjs_value_to_bytes(ctx, exception);
+  JS_FreeValue(ctx, exception);
+  return bytes;
+}
+
+MOONBIT_FFI_EXPORT moonbit_quickjs_value_t *moonbit_quickjs_context_new_object(
+  moonbit_quickjs_context_t *context
+) {
+  JSContext *ctx = moonbit_quickjs_require_context(context);
+  return moonbit_quickjs_make_value(JS_NewObject(ctx), context->runtime_owner);
+}
+
+MOONBIT_FFI_EXPORT moonbit_quickjs_value_t *moonbit_quickjs_context_new_array(
+  moonbit_quickjs_context_t *context
+) {
+  JSContext *ctx = moonbit_quickjs_require_context(context);
+  return moonbit_quickjs_make_value(JS_NewArray(ctx), context->runtime_owner);
+}
+
+MOONBIT_FFI_EXPORT moonbit_quickjs_value_t *moonbit_quickjs_context_new_string(
+  moonbit_quickjs_context_t *context,
+  const char *text
+) {
+  JSContext *ctx = moonbit_quickjs_require_context(context);
+  return moonbit_quickjs_make_value(JS_NewString(ctx, text), context->runtime_owner);
+}
+
+MOONBIT_FFI_EXPORT moonbit_quickjs_value_t *moonbit_quickjs_context_new_int32(
+  moonbit_quickjs_context_t *context,
+  int32_t value
+) {
+  JSContext *ctx = moonbit_quickjs_require_context(context);
+  return moonbit_quickjs_make_value(JS_NewInt32(ctx, value), context->runtime_owner);
+}
+
+MOONBIT_FFI_EXPORT moonbit_quickjs_value_t *moonbit_quickjs_context_new_float64(
+  moonbit_quickjs_context_t *context,
+  double value
+) {
+  JSContext *ctx = moonbit_quickjs_require_context(context);
+  return moonbit_quickjs_make_value(JS_NewFloat64(ctx, value), context->runtime_owner);
+}
+
+MOONBIT_FFI_EXPORT moonbit_quickjs_value_t *moonbit_quickjs_context_new_bool(
+  moonbit_quickjs_context_t *context,
+  int32_t value
+) {
+  JSContext *ctx = moonbit_quickjs_require_context(context);
+  return moonbit_quickjs_make_value(JS_NewBool(ctx, value), context->runtime_owner);
+}
+
+MOONBIT_FFI_EXPORT moonbit_quickjs_value_t *moonbit_quickjs_context_new_null(
+  moonbit_quickjs_context_t *context
+) {
+  moonbit_quickjs_require_context(context);
+  return moonbit_quickjs_make_value(JS_NULL, context->runtime_owner);
+}
+
+MOONBIT_FFI_EXPORT moonbit_quickjs_value_t *moonbit_quickjs_context_new_undefined(
+  moonbit_quickjs_context_t *context
+) {
+  moonbit_quickjs_require_context(context);
+  return moonbit_quickjs_make_value(JS_UNDEFINED, context->runtime_owner);
+}
+
+MOONBIT_FFI_EXPORT moonbit_quickjs_value_t *moonbit_quickjs_context_parse_json(
+  moonbit_quickjs_context_t *context,
+  const char *text,
+  const char *filename
+) {
+  JSContext *ctx = moonbit_quickjs_require_context(context);
+  JSValue value = JS_ParseJSON(ctx, text, strlen(text), filename);
+  return moonbit_quickjs_make_value(value, context->runtime_owner);
+}
+
+MOONBIT_FFI_EXPORT moonbit_quickjs_value_t *moonbit_quickjs_context_json_stringify(
+  moonbit_quickjs_context_t *context,
+  moonbit_quickjs_value_t *value
+) {
+  JSContext *ctx = moonbit_quickjs_require_context(context);
+  JSValue stringified = JS_JSONStringify(
+    ctx,
+    moonbit_quickjs_require_value(value),
+    JS_UNDEFINED,
+    JS_UNDEFINED
+  );
+  return moonbit_quickjs_make_value(stringified, context->runtime_owner);
+}
