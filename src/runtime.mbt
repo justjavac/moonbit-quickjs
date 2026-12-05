@@ -178,6 +178,26 @@ pub fn Runtime::execute_pending_job(self : Runtime) -> Int32 {
 }
 
 ///|
+/// Executes one pending job and reports which context owned it.
+///
+/// Returns the raw status together with a borrowed handle to the owning
+/// context. The returned handle is a separate alias: destroying it releases
+/// only the alias and never frees the original context. `None` means there
+/// was no job or the job failed; use `Runtime::is_job_pending()` and the
+/// context exception state for details.
+pub fn Runtime::execute_pending_job_with_context(
+  self : Runtime,
+) -> (Int32, Context?) {
+  ignore(quickjs_runtime_execute_pending_job_ex(self))
+  let status = quickjs_runtime_last_job_status(self)
+  if status > 0 && quickjs_runtime_has_job_context(self) {
+    (status, Some(quickjs_runtime_take_job_context(self)))
+  } else {
+    (status, None)
+  }
+}
+
+///|
 /// Creates a new execution context owned by this runtime.
 ///
 /// This is the usual entry point for evaluating scripts and constructing

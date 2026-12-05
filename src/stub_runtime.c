@@ -14,6 +14,10 @@ void moonbit_quickjs_runtime_finalize(void *self) {
     moonbit_decref(runtime->interrupt_flag);
     runtime->interrupt_flag = NULL;
   }
+  if (runtime->last_job_context != NULL) {
+    moonbit_decref(runtime->last_job_context);
+    runtime->last_job_context = NULL;
+  }
   runtime->magic = 0;
 }
 
@@ -49,6 +53,8 @@ moonbit_quickjs_runtime_t *moonbit_quickjs_make_runtime(JSRuntime *runtime) {
   wrapped->magic = MOONBIT_QUICKJS_RUNTIME_MAGIC;
   wrapped->runtime = runtime;
   wrapped->interrupt_flag = NULL;
+  wrapped->last_job_status = 0;
+  wrapped->last_job_context = NULL;
   return wrapped;
 }
 
@@ -182,4 +188,66 @@ MOONBIT_FFI_EXPORT int32_t moonbit_quickjs_runtime_execute_pending_job(
   moonbit_quickjs_runtime_t *runtime
 ) {
   return JS_ExecutePendingJob(moonbit_quickjs_require_runtime(runtime), NULL);
+}
+
+MOONBIT_FFI_EXPORT int32_t moonbit_quickjs_runtime_execute_pending_job_ex(
+  moonbit_quickjs_runtime_t *runtime
+) {
+  JSContext *ctx = NULL;
+  JSRuntime *rt = moonbit_quickjs_require_runtime(runtime);
+  int32_t status = JS_ExecutePendingJob(rt, &ctx);
+
+  if (runtime->last_job_context != NULL) {
+    moonbit_decref(runtime->last_job_context);
+    runtime->last_job_context = NULL;
+  }
+  runtime->last_job_status = status;
+  if (status > 0 && ctx != NULL) {
+    moonbit_quickjs_context_t *wrapper = JS_GetContextOpaque(ctx);
+    if (wrapper != NULL && wrapper->magic == MOONBIT_QUICKJS_CONTEXT_MAGIC) {
+      moonbit_incref(wrapper);
+      runtime->last_job_context = wrapper;
+    }
+  }
+  return status;
+}
+
+MOONBIT_FFI_EXPORT int32_t moonbit_quickjs_runtime_has_job_context(
+  moonbit_quickjs_runtime_t *runtime
+) {
+  return runtime->last_job_context != NULL;
+}
+
+MOONBIT_FFI_EXPORT moonbit_quickjs_context_t *
+moonbit_quickjs_runtime_take_job_context(
+  moonbit_quickjs_runtime_t *runtime
+) {
+  moonbit_quickjs_context_t *source = runtime->last_job_context;
+  moonbit_quickjs_context_t *alias;
+
+  if (source == NULL) {
+    return NULL;
+  }
+  alias = moonbit_make_external_object(
+    moonbit_quickjs_context_finalize,
+    sizeof(moonbit_quickjs_context_t)
+  );
+  alias->magic = MOONBIT_QUICKJS_CONTEXT_MAGIC;
+  alias->owns_context = 0;
+  alias->context = source->context;
+  alias->runtime_owner = source->runtime_owner;
+  alias->host_callbacks = NULL;
+  alias->host_callback_count = 0;
+  alias->host_callback_capacity = 0;
+  moonbit_incref(alias->runtime_owner);
+
+  moonbit_decref(source);
+  runtime->last_job_context = NULL;
+  return alias;
+}
+
+MOONBIT_FFI_EXPORT int32_t moonbit_quickjs_runtime_last_job_status(
+  moonbit_quickjs_runtime_t *runtime
+) {
+  return runtime->last_job_status;
 }

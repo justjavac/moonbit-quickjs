@@ -11,6 +11,9 @@
 #include "quickjs.h"
 
 typedef struct moonbit_quickjs_host_callback moonbit_quickjs_host_callback_t;
+typedef struct moonbit_quickjs_runtime moonbit_quickjs_runtime_t;
+typedef struct moonbit_quickjs_context moonbit_quickjs_context_t;
+typedef struct moonbit_quickjs_value moonbit_quickjs_value_t;
 
 /* Handle magic values. A finalized wrapper is zeroed so that stale MoonBit
  * handles can be diagnosed instead of being silently dereferenced. */
@@ -24,26 +27,29 @@ typedef struct {
   int32_t flag;
 } moonbit_quickjs_interrupt_flag_t;
 
-typedef struct {
+struct moonbit_quickjs_runtime {
   uint32_t magic;
   JSRuntime *runtime;
   moonbit_quickjs_interrupt_flag_t *interrupt_flag;
-} moonbit_quickjs_runtime_t;
+  int32_t last_job_status;
+  moonbit_quickjs_context_t *last_job_context;
+};
 
-typedef struct {
+struct moonbit_quickjs_context {
   uint32_t magic;
+  int32_t owns_context;
   JSContext *context;
   moonbit_quickjs_runtime_t *runtime_owner;
   moonbit_quickjs_host_callback_t *host_callbacks;
   int32_t host_callback_count;
   int32_t host_callback_capacity;
-} moonbit_quickjs_context_t;
+};
 
-typedef struct {
+struct moonbit_quickjs_value {
   uint32_t magic;
   JSValue value;
   moonbit_quickjs_runtime_t *runtime_owner;
-} moonbit_quickjs_value_t;
+};
 
 typedef void *moonbit_quickjs_host_handler_t;
 

@@ -88,3 +88,25 @@ extern "C" fn quickjs_runtime_is_job_pending(runtime : Runtime) -> Bool = "moonb
 /// Runs one pending job from the QuickJS job queue.
 #borrow(runtime)
 extern "C" fn quickjs_runtime_execute_pending_job(runtime : Runtime) -> Int32 = "moonbit_quickjs_runtime_execute_pending_job"
+
+///|
+/// Runs one pending job and records the context that owns it.
+#borrow(runtime)
+extern "C" fn quickjs_runtime_execute_pending_job_ex(
+  runtime : Runtime,
+) -> Int32 = "moonbit_quickjs_runtime_execute_pending_job_ex"
+
+///|
+/// Reports whether a job context is waiting to be taken.
+#borrow(runtime)
+extern "C" fn quickjs_runtime_has_job_context(runtime : Runtime) -> Bool = "moonbit_quickjs_runtime_has_job_context"
+
+///|
+/// Takes ownership of the context recorded by the last job execution.
+#borrow(runtime)
+extern "C" fn quickjs_runtime_take_job_context(runtime : Runtime) -> Context = "moonbit_quickjs_runtime_take_job_context"
+
+///|
+/// Returns the status of the most recent job execution.
+#borrow(runtime)
+extern "C" fn quickjs_runtime_last_job_status(runtime : Runtime) -> Int32 = "moonbit_quickjs_runtime_last_job_status"

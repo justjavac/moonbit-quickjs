@@ -16,7 +16,8 @@ void moonbit_quickjs_context_finalize(void *self) {
   context->host_callback_count = 0;
   context->host_callback_capacity = 0;
 
-  if (context->context != NULL && context->runtime_owner != NULL &&
+  if (context->owns_context && context->context != NULL &&
+      context->runtime_owner != NULL &&
       context->runtime_owner->runtime != NULL) {
     JS_SetContextOpaque(context->context, NULL);
     JS_FreeContext(context->context);
@@ -44,6 +45,7 @@ moonbit_quickjs_context_t *moonbit_quickjs_make_context(
     sizeof(moonbit_quickjs_context_t)
   );
   wrapped->magic = MOONBIT_QUICKJS_CONTEXT_MAGIC;
+  wrapped->owns_context = 1;
   wrapped->context = context;
   wrapped->runtime_owner = runtime_owner;
   wrapped->host_callbacks = NULL;

@@ -74,6 +74,7 @@ pub type Runtime
 pub fn Runtime::clear_interrupt(Self) -> Unit
 pub fn Runtime::destroy(Self) -> Unit
 pub fn Runtime::execute_pending_job(Self) -> Int32
+pub fn Runtime::execute_pending_job_with_context(Self) -> (Int32, Context?)
 pub fn Runtime::is_job_pending(Self) -> Bool
 pub fn Runtime::new() -> Self
 pub fn Runtime::new_context(Self) -> Context
