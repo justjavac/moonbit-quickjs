@@ -222,6 +222,21 @@ moon -C examples run host_callback
 moon -C examples run esm_modules
 ```
 
+## Test262 conformance runner
+
+A MoonBit runner for the [TC39 Test262](https://github.com/tc39/test262)
+suite lives under [`test262/`](./test262). Clone the suite on demand and run a
+subset:
+
+```text
+git clone --depth 1 --filter=blob:none --sparse https://github.com/tc39/test262.git target/test262
+git -C target/test262 sparse-checkout set harness test/language/expressions/addition test/built-ins/JSON
+moon run --release test262/cmd/main -- language/expressions/addition built-ins/JSON
+```
+
+CI runs a 1,233-case subset on Linux, macOS, and Windows; the full suite can be
+audited with the `workflow_dispatch` `test262` workflow.
+
 ## Development
 
 Useful commands while working on the package:
