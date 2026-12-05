@@ -49,3 +49,18 @@ test "pending jobs report their owning context" {
   inspect(done_first.to_int32(first), content="1")
   inspect(done_second.to_int32(second), content="2")
 }
+
+///|
+test "an empty job queue reports no owning context" {
+  let runtime = @quickjs.Runtime::new()
+  defer runtime.destroy()
+  let result = runtime.execute_pending_job_with_context()
+  inspect(result.0, content="0")
+  match result.1 {
+    None => assert_true(true)
+    Some(context) => {
+      context.destroy()
+      abort("no job should not report an owner")
+    }
+  }
+}

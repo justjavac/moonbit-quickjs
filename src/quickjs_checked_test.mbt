@@ -117,3 +117,64 @@ test "try_to_string preserves ordinary strings" {
     Err(error) => abort(error.message())
   }
 }
+
+///|
+test "checked conversions accept coercible values" {
+  let runtime = @quickjs.Runtime::new()
+  defer runtime.destroy()
+  let context = runtime.new_context()
+  defer context.destroy()
+
+  let number = context.eval("42")
+  defer number.destroy()
+  match number.try_to_int32(context) {
+    Ok(value) => inspect(value, content="42")
+    Err(error) => abort(error.message())
+  }
+
+  let float_value = context.eval("1.5")
+  defer float_value.destroy()
+  match float_value.try_to_float64(context) {
+    Ok(value) => inspect(value, content="1.5")
+    Err(error) => abort(error.message())
+  }
+
+  let boolean = context.eval("true")
+  defer boolean.destroy()
+  match boolean.try_to_bool(context) {
+    Ok(value) => assert_true(value)
+    Err(error) => abort(error.message())
+  }
+}
+
+///|
+test "conversion errors carry codes and fall back without a pending exception" {
+  let runtime = @quickjs.Runtime::new()
+  defer runtime.destroy()
+  let context = runtime.new_context()
+  defer context.destroy()
+
+  let throwing = context.eval(
+    "({ toString() { throw new Error('bad string') } })",
+  )
+  defer throwing.destroy()
+  match context.try_to_string(throwing) {
+    Ok(_) => abort("expected a string conversion failure")
+    Err(error) => {
+      assert_true(error.message().contains("bad string"))
+      inspect(error.code(), content="-1")
+    }
+  }
+
+  let exception = context.eval("throw new Error('cleared')")
+  defer exception.destroy()
+  assert_true(exception.is_exception())
+  ignore(context.exception_message())
+  match exception.try_to_bool(context) {
+    Ok(_) => abort("expected an exception value to fail conversion")
+    Err(error) => {
+      inspect(error.message(), content="QuickJS operation failed")
+      inspect(error.code(), content="-1")
+    }
+  }
+}

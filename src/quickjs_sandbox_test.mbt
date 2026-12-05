@@ -33,6 +33,23 @@ test "raw contexts only expose selected intrinsics" {
 }
 
 ///|
+test "unknown intrinsics are rejected when creating a context" {
+  let runtime = @quickjs.Runtime::new()
+  defer runtime.destroy()
+  match runtime.new_context_with_intrinsics(["not_an_intrinsic"]) {
+    Ok(context) => {
+      context.destroy()
+      abort("expected an unknown intrinsic error")
+    }
+    Err(error) =>
+      inspect(
+        error.message(),
+        content="unknown QuickJS intrinsic: not_an_intrinsic",
+      )
+  }
+}
+
+///|
 test "module loader resolves imports from MoonBit" {
   let runtime = @quickjs.Runtime::new()
   defer runtime.destroy()
