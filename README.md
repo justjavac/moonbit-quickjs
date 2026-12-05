@@ -248,6 +248,7 @@ moon coverage analyze -p justjavac/quickjs/core -- -f summary
 moon coverage analyze -p justjavac/quickjs/core -- -f cobertura -o coverage-windows.xml
 moon -C examples check --target native
 python scripts/vendor_quickjs.py --check --source target/quickjs-src
+moon run scripts/vendor_quickjs.mbtx --check --source target/quickjs-src
 ```
 
 The module is split into three internal packages: `src` is the facade that
@@ -288,11 +289,13 @@ python scripts/vendor_quickjs.py --source target/quickjs-src
 moon test --target native
 ```
 
-`python scripts/vendor_quickjs.py --check --source ...` verifies that the
-checked-in files still match a fresh vendor run. If upstream changes enough
-that a patch no longer applies, the script fails loudly instead of silently
-emitting an unbuildable source. The only requirements are Python 3 and a local
-QuickJS checkout — no `gh`, no Node.js, no CMake.
+Both `python scripts/vendor_quickjs.py --check --source ...` and
+`moon run scripts/vendor_quickjs.mbtx --check --source ...` verify that the
+checked-in files still match a fresh vendor run; the two implementations are
+kept byte-for-byte equivalent. If upstream changes enough that a patch no
+longer applies, the script fails loudly instead of silently emitting an
+unbuildable source. Requirements are Python 3 or a MoonBit toolchain, plus a
+local QuickJS checkout — no `gh`, no Node.js, no CMake.
 
 More script-specific notes live in [scripts/README.mbt.md](./scripts/README.mbt.md).
 
