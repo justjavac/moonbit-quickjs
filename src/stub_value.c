@@ -264,3 +264,31 @@ MOONBIT_FFI_EXPORT moonbit_bytes_t moonbit_quickjs_value_to_bytes_exact(
   *out_len = (int32_t)len;
   return bytes;
 }
+
+MOONBIT_FFI_EXPORT int32_t moonbit_quickjs_value_promise_state(
+  moonbit_quickjs_context_t *context,
+  moonbit_quickjs_value_t *value
+) {
+  JSContext *ctx = moonbit_quickjs_require_context(context);
+  return (int32_t)JS_PromiseState(ctx, moonbit_quickjs_require_value(value));
+}
+
+MOONBIT_FFI_EXPORT moonbit_quickjs_value_t *moonbit_quickjs_value_promise_result(
+  moonbit_quickjs_context_t *context,
+  moonbit_quickjs_value_t *value
+) {
+  JSContext *ctx = moonbit_quickjs_require_context(context);
+  return moonbit_quickjs_make_value(
+    JS_PromiseResult(ctx, moonbit_quickjs_require_value(value)),
+    context->runtime_owner
+  );
+}
+
+MOONBIT_FFI_EXPORT int32_t moonbit_quickjs_value_detach_array_buffer(
+  moonbit_quickjs_context_t *context,
+  moonbit_quickjs_value_t *value
+) {
+  JSContext *ctx = moonbit_quickjs_require_context(context);
+  JS_DetachArrayBuffer(ctx, moonbit_quickjs_require_value(value));
+  return 0;
+}

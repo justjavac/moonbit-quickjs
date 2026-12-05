@@ -10,6 +10,7 @@ moon -C examples run json_bridge
 moon -C examples run error_handling
 moon -C examples run pending_jobs
 moon -C examples run host_callback
+moon -C examples run esm_modules
 ```
 
 ## `basic_eval`
@@ -34,3 +35,8 @@ MoonBit.
 
 Defines a nested JavaScript global backed by a MoonBit closure and returns a
 JSON object to the script.
+
+## `esm_modules`
+
+Enables the filesystem ES module loader and imports static, dynamic, and JSON
+modules, including `import.meta.url` and `import.meta.main`.

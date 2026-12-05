@@ -231,3 +231,23 @@ pub fn Runtime::execute_pending_job_with_context(
 pub fn Runtime::new_context(self : Runtime) -> Context {
   Context::new(self)
 }
+
+///|
+/// Enables filesystem-backed ES module loading for contexts owned by this
+/// runtime. Relative specifiers are resolved against the importing module;
+/// when the entry has no directory component, `base_dir` is used instead.
+/// This replaces any module loader previously registered with
+/// `Runtime::set_module_loader`.
+pub fn Runtime::enable_fs_module_loader(
+  self : Runtime,
+  base_dir~ : String = "",
+) -> Unit {
+  let bytes = @ffi.to_cstr(base_dir)
+  ignore(quickjs_runtime_enable_fs_module_loader(self, bytes, cstr_len(bytes)))
+}
+
+///|
+/// Removes the ES module loader, whether filesystem-backed or MoonBit-backed.
+pub fn Runtime::disable_module_loader(self : Runtime) -> Unit {
+  ignore(quickjs_runtime_disable_module_loader(self))
+}

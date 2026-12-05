@@ -14,6 +14,12 @@ typedef struct moonbit_quickjs_host_callback moonbit_quickjs_host_callback_t;
 typedef struct moonbit_quickjs_runtime moonbit_quickjs_runtime_t;
 typedef struct moonbit_quickjs_context moonbit_quickjs_context_t;
 typedef struct moonbit_quickjs_value moonbit_quickjs_value_t;
+
+int moonbit_quickjs_set_import_meta(
+  JSContext *ctx,
+  JSValueConst func_val,
+  int is_main
+);
 typedef void *moonbit_quickjs_host_handler_t;
 
 typedef moonbit_bytes_t (*moonbit_quickjs_module_dispatch_fn)(
@@ -41,6 +47,7 @@ struct moonbit_quickjs_runtime {
   moonbit_quickjs_context_t *last_job_context;
   moonbit_quickjs_module_dispatch_fn module_dispatch;
   moonbit_quickjs_host_handler_t module_handler;
+  char *module_base_dir;
 };
 
 struct moonbit_quickjs_context {

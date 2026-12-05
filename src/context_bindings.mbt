@@ -188,3 +188,27 @@ extern "C" fn quickjs_value_to_bytes_exact(
   value : Value,
   out_len : Ref[Int32],
 ) -> Bytes = "moonbit_quickjs_value_to_bytes_exact"
+
+///|
+/// Returns the state of a Promise, or -1 when the value is not a Promise.
+#borrow(context, value)
+extern "C" fn quickjs_value_promise_state(
+  context : Context,
+  value : Value,
+) -> Int32 = "moonbit_quickjs_value_promise_state"
+
+///|
+/// Returns the fulfilled value or rejection reason of a settled Promise.
+#borrow(context, value)
+extern "C" fn quickjs_value_promise_result(
+  context : Context,
+  value : Value,
+) -> Value = "moonbit_quickjs_value_promise_result"
+
+///|
+/// Detaches an ArrayBuffer in place.
+#borrow(context, value)
+extern "C" fn quickjs_value_detach_array_buffer(
+  context : Context,
+  value : Value,
+) -> Int32 = "moonbit_quickjs_value_detach_array_buffer"

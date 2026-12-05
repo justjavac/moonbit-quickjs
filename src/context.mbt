@@ -501,3 +501,24 @@ pub fn Context::to_bool(self : Context, value : Value) -> Bool {
 pub fn Context::to_string_lossy(self : Context, value : Value) -> String {
   value.to_string_lossy(self)
 }
+
+///|
+/// Returns the state of a JavaScript Promise, or `-1` when `value` is not a
+/// Promise. See `promise_state_pending`, `promise_state_fulfilled`, and
+/// `promise_state_rejected`.
+pub fn Context::promise_state(self : Context, value : Value) -> Int32 {
+  quickjs_value_promise_state(self, value)
+}
+
+///|
+/// Returns the fulfilled value or rejection reason of a settled Promise.
+/// The caller owns the returned handle and should destroy it after use.
+pub fn Context::promise_result(self : Context, value : Value) -> Value {
+  quickjs_value_promise_result(self, value)
+}
+
+///|
+/// Detaches an `ArrayBuffer` value in place.
+pub fn Context::detach_array_buffer(self : Context, value : Value) -> Unit {
+  ignore(quickjs_value_detach_array_buffer(self, value))
+}
