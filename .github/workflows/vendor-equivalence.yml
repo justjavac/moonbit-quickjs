@@ -57,19 +57,16 @@ jobs:
         run: |
           set -e
           FILES="quickjs.c cutils.c dtoa.c libregexp.c libunicode.c cutils.h dtoa.h libregexp-opcode.h libregexp.h libunicode-table.h libunicode.h list.h quickjs-atom.h quickjs-opcode.h quickjs_build.h compat/msvc_compat.h compat/sys/time.h"
-          mkdir -p /tmp/vendor-baseline
-          cp -R src/native/. /tmp/vendor-baseline/
 
+          # Compare the two generators directly: git checkout may apply CRLF on
+          # Windows, so the checked-in files are not a byte-level baseline.
           (cd src/native && rm -f $FILES)
           python scripts/vendor_quickjs.py --source target/quickjs-src
-          diff -r /tmp/vendor-baseline src/native
-          cp src/native/quickjs_build.h /tmp/python-build.h
-          cp src/native/compat/msvc_compat.h /tmp/python-msvc.h
+          mkdir -p /tmp/python-output
+          cp -R src/native/. /tmp/python-output/
 
           (cd src/native && rm -f $FILES)
           moon run scripts/vendor_quickjs.mbtx --source target/quickjs-src
-          diff -r /tmp/vendor-baseline src/native
-          diff -u /tmp/python-build.h src/native/quickjs_build.h
-          diff -u /tmp/python-msvc.h src/native/compat/msvc_compat.h
+          diff -r /tmp/python-output src/native
 
           echo "Python and .mbtx outputs are byte-identical on ${{ matrix.os }}"
