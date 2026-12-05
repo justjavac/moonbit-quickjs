@@ -18,6 +18,11 @@ void moonbit_quickjs_runtime_finalize(void *self) {
     moonbit_decref(runtime->last_job_context);
     runtime->last_job_context = NULL;
   }
+  if (runtime->module_handler != NULL) {
+    moonbit_decref(runtime->module_handler);
+    runtime->module_handler = NULL;
+  }
+  runtime->module_dispatch = NULL;
   runtime->magic = 0;
 }
 
@@ -55,6 +60,8 @@ moonbit_quickjs_runtime_t *moonbit_quickjs_make_runtime(JSRuntime *runtime) {
   wrapped->interrupt_flag = NULL;
   wrapped->last_job_status = 0;
   wrapped->last_job_context = NULL;
+  wrapped->module_dispatch = NULL;
+  wrapped->module_handler = NULL;
   return wrapped;
 }
 

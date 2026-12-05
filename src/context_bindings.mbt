@@ -4,6 +4,20 @@
 extern "C" fn quickjs_context_new(runtime : Runtime) -> Context = "moonbit_quickjs_context_new"
 
 ///|
+/// Creates a context without any JavaScript intrinsics installed.
+#borrow(runtime)
+extern "C" fn quickjs_context_new_raw(runtime : Runtime) -> Context = "moonbit_quickjs_context_new_raw"
+
+///|
+/// Adds one named JavaScript intrinsic to a raw context.
+#borrow(context, name)
+extern "C" fn quickjs_context_add_intrinsic(
+  context : Context,
+  name : Bytes,
+  name_len : Int32,
+) -> Int32 = "moonbit_quickjs_context_add_intrinsic"
+
+///|
 /// Releases the native context handle immediately.
 #borrow(context)
 extern "C" fn quickjs_context_destroy(context : Context) -> Unit = "moonbit_quickjs_context_destroy"

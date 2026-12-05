@@ -3,6 +3,15 @@
 extern "C" fn quickjs_runtime_new() -> Runtime = "moonbit_quickjs_runtime_new"
 
 ///|
+/// Installs a MoonBit-backed source loader for ES modules.
+#borrow(runtime, dispatch, handler)
+extern "C" fn quickjs_runtime_set_module_loader(
+  runtime : Runtime,
+  dispatch : FuncRef[((Bytes) -> Bytes, Bytes) -> Bytes],
+  handler : (Bytes) -> Bytes,
+) -> Int32 = "moonbit_quickjs_runtime_set_module_loader"
+
+///|
 /// Allocates a refcounted interrupt flag owned by MoonBit.
 extern "C" fn quickjs_interrupt_flag_new() -> InterruptFlag = "moonbit_quickjs_interrupt_flag_new"
 

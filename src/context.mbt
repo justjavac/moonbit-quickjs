@@ -8,6 +8,45 @@ pub fn Context::new(runtime : Runtime) -> Context {
 }
 
 ///|
+/// Creates a context with no JavaScript intrinsics installed.
+///
+/// Use `Context::add_intrinsic()` or `Runtime::new_context_with_intrinsics()`
+/// to decide exactly which standard library objects untrusted scripts can see.
+pub fn Context::new_raw(runtime : Runtime) -> Context {
+  quickjs_context_new_raw(runtime)
+}
+
+///|
+/// Adds one named intrinsic to this context.
+///
+/// Supported names are `base`, `date`, `eval`, `string_normalize`,
+/// `regexp_compiler`, `regexp`, `json`, `proxy`, `map_set`, `typed_arrays`,
+/// `promise`, and `weak_ref`. Returns `false` for an unknown name.
+pub fn Context::add_intrinsic(self : Context, name : String) -> Bool {
+  let name_bytes = @ffi.to_cstr(name)
+  quickjs_context_add_intrinsic(self, name_bytes, cstr_len(name_bytes)) == 0
+}
+
+///|
+/// Creates a context with only the listed intrinsics.
+///
+/// This is the recommended way to build a sandbox: start with `["base"]` and
+/// add only what the plugin actually needs. An unknown name returns `Err`.
+pub fn Runtime::new_context_with_intrinsics(
+  self : Runtime,
+  names : Array[String],
+) -> Result[Context, QuickJsError] {
+  let context = Context::new_raw(self)
+  for name in names {
+    if !context.add_intrinsic(name) {
+      context.destroy()
+      return Err(QuickJsError::new("unknown QuickJS intrinsic: \{name}"))
+    }
+  }
+  Ok(context)
+}
+
+///|
 /// Destroys the context and releases its native resources.
 ///
 /// Destroy every `Value` created from this context before destroying the

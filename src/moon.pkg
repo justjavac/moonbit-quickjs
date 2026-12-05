@@ -17,6 +17,7 @@ options(
     "stub_context.c",
     "stub_value.c",
     "stub_host_callback.c",
+    "stub_module_loader.c",
     "quickjs.c",
     "cutils.c",
     "dtoa.c",

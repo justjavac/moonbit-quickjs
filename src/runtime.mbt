@@ -28,6 +28,31 @@ pub fn InterruptFlag::set(self : InterruptFlag, value : Bool) -> Unit {
 }
 
 ///|
+/// Installs a MoonBit function as the source loader for ES modules.
+///
+/// The loader receives a module specifier and returns the source text, or
+/// `None` when the module cannot be found. Returning `None` surfaces as a
+/// normal QuickJS reference error at the `import` site. Installing a new
+/// loader replaces the previous one.
+pub fn Runtime::set_module_loader(
+  self : Runtime,
+  loader : (String) -> String?,
+) -> Bool {
+  let adapted : (Bytes) -> Bytes = fn(name) {
+    match loader(@ffi.from_cstr(name)) {
+      Some(source) => @ffi.to_cstr(source)
+      None => @ffi.to_cstr("")
+    }
+  }
+  quickjs_runtime_set_module_loader(
+    self,
+    fn(handler, name) { handler(name) },
+    adapted,
+  ) ==
+  0
+}
+
+///|
 /// Installs an interrupt flag on this runtime.
 ///
 /// QuickJS checks the flag frequently while interpreting JavaScript, including

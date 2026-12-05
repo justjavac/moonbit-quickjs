@@ -14,6 +14,12 @@ typedef struct moonbit_quickjs_host_callback moonbit_quickjs_host_callback_t;
 typedef struct moonbit_quickjs_runtime moonbit_quickjs_runtime_t;
 typedef struct moonbit_quickjs_context moonbit_quickjs_context_t;
 typedef struct moonbit_quickjs_value moonbit_quickjs_value_t;
+typedef void *moonbit_quickjs_host_handler_t;
+
+typedef moonbit_bytes_t (*moonbit_quickjs_module_dispatch_fn)(
+  moonbit_quickjs_host_handler_t handler,
+  moonbit_bytes_t name
+);
 
 /* Handle magic values. A finalized wrapper is zeroed so that stale MoonBit
  * handles can be diagnosed instead of being silently dereferenced. */
@@ -33,6 +39,8 @@ struct moonbit_quickjs_runtime {
   moonbit_quickjs_interrupt_flag_t *interrupt_flag;
   int32_t last_job_status;
   moonbit_quickjs_context_t *last_job_context;
+  moonbit_quickjs_module_dispatch_fn module_dispatch;
+  moonbit_quickjs_host_handler_t module_handler;
 };
 
 struct moonbit_quickjs_context {
@@ -50,8 +58,6 @@ struct moonbit_quickjs_value {
   JSValue value;
   moonbit_quickjs_runtime_t *runtime_owner;
 };
-
-typedef void *moonbit_quickjs_host_handler_t;
 
 typedef moonbit_bytes_t (*moonbit_quickjs_host_dispatch_fn)(
   moonbit_quickjs_host_handler_t handler,

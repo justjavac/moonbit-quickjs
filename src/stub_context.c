@@ -63,6 +63,71 @@ MOONBIT_FFI_EXPORT moonbit_quickjs_context_t *moonbit_quickjs_context_new(
   return moonbit_quickjs_make_context(JS_NewContext(rt), runtime);
 }
 
+MOONBIT_FFI_EXPORT moonbit_quickjs_context_t *moonbit_quickjs_context_new_raw(
+  moonbit_quickjs_runtime_t *runtime
+) {
+  JSRuntime *rt = moonbit_quickjs_require_runtime(runtime);
+  return moonbit_quickjs_make_context(JS_NewContextRaw(rt), runtime);
+}
+
+static int32_t moonbit_quickjs_name_is(
+  const char *name,
+  int32_t len,
+  const char *expected
+) {
+  size_t expected_len = strlen(expected);
+
+  return len > 0 && (size_t)len == expected_len &&
+         memcmp(name, expected, expected_len) == 0;
+}
+
+MOONBIT_FFI_EXPORT int32_t moonbit_quickjs_context_add_intrinsic(
+  moonbit_quickjs_context_t *context,
+  const char *name,
+  int32_t len
+) {
+  JSContext *ctx = moonbit_quickjs_require_context(context);
+
+  if (moonbit_quickjs_name_is(name, len, "base")) {
+    return JS_AddIntrinsicBaseObjects(ctx);
+  }
+  if (moonbit_quickjs_name_is(name, len, "date")) {
+    return JS_AddIntrinsicDate(ctx);
+  }
+  if (moonbit_quickjs_name_is(name, len, "eval")) {
+    return JS_AddIntrinsicEval(ctx);
+  }
+  if (moonbit_quickjs_name_is(name, len, "string_normalize")) {
+    return JS_AddIntrinsicStringNormalize(ctx);
+  }
+  if (moonbit_quickjs_name_is(name, len, "regexp_compiler")) {
+    JS_AddIntrinsicRegExpCompiler(ctx);
+    return 0;
+  }
+  if (moonbit_quickjs_name_is(name, len, "regexp")) {
+    return JS_AddIntrinsicRegExp(ctx);
+  }
+  if (moonbit_quickjs_name_is(name, len, "json")) {
+    return JS_AddIntrinsicJSON(ctx);
+  }
+  if (moonbit_quickjs_name_is(name, len, "proxy")) {
+    return JS_AddIntrinsicProxy(ctx);
+  }
+  if (moonbit_quickjs_name_is(name, len, "map_set")) {
+    return JS_AddIntrinsicMapSet(ctx);
+  }
+  if (moonbit_quickjs_name_is(name, len, "typed_arrays")) {
+    return JS_AddIntrinsicTypedArrays(ctx);
+  }
+  if (moonbit_quickjs_name_is(name, len, "promise")) {
+    return JS_AddIntrinsicPromise(ctx);
+  }
+  if (moonbit_quickjs_name_is(name, len, "weak_ref")) {
+    return JS_AddIntrinsicWeakRef(ctx);
+  }
+  return -1;
+}
+
 MOONBIT_FFI_EXPORT int32_t moonbit_quickjs_context_destroy(
   moonbit_quickjs_context_t *context
 ) {
