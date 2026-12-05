@@ -114,12 +114,12 @@ jobs:
       - name: Generate Cobertura coverage on Unix
         if: runner.os != 'Windows'
         shell: bash
-        run: moon coverage analyze -p justjavac/quickjs -- -f cobertura -o "${{ matrix.coverage_file }}"
+        run: moon coverage analyze -p justjavac/quickjs/core -- -f cobertura -o "${{ matrix.coverage_file }}"
 
       - name: Generate Cobertura coverage on Windows
         if: runner.os == 'Windows'
         shell: pwsh
-        run: moon coverage analyze -p justjavac/quickjs -- -f cobertura -o "${{ matrix.coverage_file }}"
+        run: moon coverage analyze -p justjavac/quickjs/core -- -f cobertura -o "${{ matrix.coverage_file }}"
 
       - name: Upload coverage to Codecov
         uses: codecov/codecov-action@v5

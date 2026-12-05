@@ -1,6 +1,10 @@
 // Generated using `moon info`, DON'T EDIT IT
 package "justjavac/quickjs"
 
+import {
+  "justjavac/quickjs/core",
+}
+
 // Values
 pub let eval_flag_async : Int32
 
@@ -27,116 +31,18 @@ pub let promise_state_rejected : Int32
 // Errors
 
 // Types and methods
-#external
-pub type Context
-pub fn Context::add_intrinsic(Self, String) -> Bool
-pub fn Context::define_host_function(Self, String, (String, String) -> String) -> Bool
-pub fn Context::destroy(Self) -> Unit
-pub fn Context::detach_array_buffer(Self, Value) -> Unit
-pub fn Context::eval(Self, String, filename? : String, flags? : Int32) -> Value
-pub fn Context::eval_checked(Self, String, options? : EvalOptions) -> Result[Value, QuickJsError]
-pub fn Context::exception_message(Self) -> String
-pub fn Context::get_exception(Self) -> Value
-pub fn Context::global_object(Self) -> Value
-pub fn Context::json_stringify(Self, Value) -> Value
-#deprecated
-pub fn Context::new(Runtime) -> Self
-pub fn Context::new_array(Self) -> Value
-pub fn Context::new_bool(Self, Bool) -> Value
-pub fn Context::new_float64(Self, Double) -> Value
-pub fn Context::new_int32(Self, Int32) -> Value
-pub fn Context::new_object(Self) -> Value
-pub fn Context::new_raw(Runtime) -> Self
-pub fn Context::new_string(Self, String) -> Value
-pub fn Context::null(Self) -> Value
-pub fn Context::parse_json(Self, String, filename? : String) -> Value
-pub fn Context::parse_json_checked(Self, String, filename? : String) -> Result[Value, QuickJsError]
-pub fn Context::promise_result(Self, Value) -> Value
-pub fn Context::promise_state(Self, Value) -> Int32
-#deprecated
-pub fn Context::to_bool(Self, Value) -> Bool
-#deprecated
-pub fn Context::to_float64(Self, Value) -> Double
-#deprecated
-pub fn Context::to_int32(Self, Value) -> Int32
-#deprecated
-pub fn Context::to_string_lossy(Self, Value) -> String
-pub fn Context::try_to_string(Self, Value) -> Result[String, QuickJsError]
-pub fn Context::undefined(Self) -> Value
-pub fn[T] Context::with_eval(Self, String, (Value) -> T, filename? : String, flags? : Int32) -> T
-
-pub struct EvalOptions {
-  filename : String
-  flags : Int32
-}
-pub fn EvalOptions::for_module(filename? : String) -> Self
-pub fn EvalOptions::new(filename? : String, flags? : Int32) -> Self
-
-#external
-pub type InterruptFlag
-pub fn InterruptFlag::new() -> Self
-pub fn InterruptFlag::set(Self, Bool) -> Unit
-
-pub struct QuickJsError {
-  text : String
-  status : Int32
-}
-pub fn QuickJsError::code(Self) -> Int32
-pub fn QuickJsError::message(Self) -> String
-pub fn QuickJsError::new(String, status? : Int32) -> Self
-
-#external
-pub type Runtime
-pub fn Runtime::clear_interrupt(Self) -> Unit
-pub fn Runtime::destroy(Self) -> Unit
-pub fn Runtime::disable_module_loader(Self) -> Unit
-pub fn Runtime::enable_fs_module_loader(Self, base_dir? : String) -> Unit
-pub fn Runtime::execute_pending_job(Self) -> Int32
-pub fn Runtime::execute_pending_job_with_context(Self) -> (Int32, Context?)
-pub fn Runtime::is_job_pending(Self) -> Bool
-pub fn Runtime::new() -> Self
-pub fn Runtime::new_context(Self) -> Context
-pub fn Runtime::new_context_with_intrinsics(Self, Array[String]) -> Result[Context, QuickJsError]
-pub fn Runtime::run_gc(Self) -> Unit
-pub fn[T] Runtime::scope((Self) -> T) -> T
-pub fn Runtime::set_can_block(Self, Bool) -> Unit
-pub fn Runtime::set_gc_threshold(Self, UInt64) -> Unit
-pub fn Runtime::set_info(Self, String) -> Unit
-pub fn Runtime::set_interrupt(Self, InterruptFlag) -> Unit
-pub fn Runtime::set_max_stack_size(Self, UInt64) -> Unit
-pub fn Runtime::set_memory_limit(Self, UInt64) -> Unit
-pub fn Runtime::set_module_loader(Self, (String) -> String?) -> Bool
-pub fn Runtime::update_stack_top(Self) -> Unit
-pub fn[T] Runtime::with_context(Self, (Context) -> T) -> T
-
-#external
-pub type Value
-pub fn Value::destroy(Self) -> Unit
-pub fn Value::detach_array_buffer(Self, Context) -> Unit
-pub fn Value::dup(Self) -> Self
-pub fn Value::get_index(Self, Context, UInt32) -> Self
-pub fn Value::get_property(Self, Context, String) -> Self
-pub fn Value::is_bool(Self) -> Bool
-pub fn Value::is_exception(Self) -> Bool
-pub fn Value::is_null(Self) -> Bool
-pub fn Value::is_number(Self) -> Bool
-pub fn Value::is_object(Self) -> Bool
-pub fn Value::is_string(Self) -> Bool
-pub fn Value::is_undefined(Self) -> Bool
-pub fn Value::promise_result(Self, Context) -> Self
-pub fn Value::promise_state(Self, Context) -> Int32
-pub fn Value::set_index(Self, Context, UInt32, Self) -> Int32
-pub fn Value::set_property(Self, Context, String, Self) -> Int32
-pub fn Value::to_bool(Self, Context) -> Bool
-pub fn Value::to_float64(Self, Context) -> Double
-pub fn Value::to_int32(Self, Context) -> Int32
-pub fn Value::to_string_lossy(Self, Context) -> String
-pub fn Value::try_set_index(Self, Context, UInt32, Self) -> Result[Unit, QuickJsError]
-pub fn Value::try_set_property(Self, Context, String, Self) -> Result[Unit, QuickJsError]
-pub fn Value::try_to_bool(Self, Context) -> Result[Bool, QuickJsError]
-pub fn Value::try_to_float64(Self, Context) -> Result[Double, QuickJsError]
-pub fn Value::try_to_int32(Self, Context) -> Result[Int32, QuickJsError]
 
 // Type aliases
+pub using @core {type Context}
+
+pub using @core {type EvalOptions}
+
+pub using @core {type InterruptFlag}
+
+pub using @core {type QuickJsError}
+
+pub using @core {type Runtime}
+
+pub using @core {type Value}
 
 // Traits

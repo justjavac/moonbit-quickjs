@@ -7,14 +7,14 @@
 ///
 /// # Lifecycle
 ///
-/// - Create the runtime with `@quickjs.Runtime::new()`
+/// - Create the runtime with `Runtime::new()`
 /// - Create contexts with `Runtime::new_context()`
 /// - Destroy all `Value` and `Context` handles before `Runtime::destroy()`
 ///
 /// # Example
 /// ```mbt check
 /// test {
-///   let runtime = @quickjs.Runtime::new()
+///   let runtime = @core.Runtime::new()
 ///   let context = runtime.new_context()
 ///   let result = context.eval("1 + 2")
 ///   inspect(result.to_int32(context), content="3")
@@ -45,7 +45,7 @@ pub type InterruptFlag
 /// # Example
 /// ```mbt check
 /// test {
-///   let runtime = @quickjs.Runtime::new()
+///   let runtime = @core.Runtime::new()
 ///   let context = runtime.new_context()
 ///   let value = context.eval("'moon' + 'bit'")
 ///   inspect(value.to_string_lossy(context), content="moonbit")
@@ -68,7 +68,7 @@ pub type Context
 /// # Example
 /// ```mbt check
 /// test {
-///   let runtime = @quickjs.Runtime::new()
+///   let runtime = @core.Runtime::new()
 ///   let context = runtime.new_context()
 ///   let value = context.new_bool(true)
 ///   inspect(value.to_bool(context), content="true")

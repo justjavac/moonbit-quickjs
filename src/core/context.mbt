@@ -69,7 +69,7 @@ pub fn Context::destroy(self : Context) -> Unit {
 /// # Example
 /// ```mbt check
 /// test {
-///   let runtime = @quickjs.Runtime::new()
+///   let runtime = @core.Runtime::new()
 ///   let context = runtime.new_context()
 ///   let value = context.eval("40 + 2")
 ///   inspect(value.to_int32(context), content="42")
@@ -82,7 +82,7 @@ pub fn Context::destroy(self : Context) -> Unit {
 /// # Error Handling
 /// ```mbt check
 /// test {
-///   let runtime = @quickjs.Runtime::new()
+///   let runtime = @core.Runtime::new()
 ///   defer runtime.destroy()
 ///   let context = runtime.new_context()
 ///   defer context.destroy()
@@ -201,7 +201,7 @@ pub fn[T] Context::with_eval(
 /// # Example
 /// ```mbt check
 /// test {
-///   let runtime = @quickjs.Runtime::new()
+///   let runtime = @core.Runtime::new()
 ///   defer runtime.destroy()
 ///   let context = runtime.new_context()
 ///   defer context.destroy()
@@ -247,7 +247,7 @@ pub fn Context::define_host_function(
 /// # Example
 /// ```mbt check
 /// test {
-///   let runtime = @quickjs.Runtime::new()
+///   let runtime = @core.Runtime::new()
 ///   defer runtime.destroy()
 ///   let context = runtime.new_context()
 ///   defer context.destroy()
@@ -278,7 +278,7 @@ pub fn Context::global_object(self : Context) -> Value {
 /// # Example
 /// ```mbt check
 /// test {
-///   let runtime = @quickjs.Runtime::new()
+///   let runtime = @core.Runtime::new()
 ///   defer runtime.destroy()
 ///   let context = runtime.new_context()
 ///   defer context.destroy()
@@ -390,7 +390,7 @@ pub fn Context::undefined(self : Context) -> Value {
 /// # Example
 /// ```mbt check
 /// test {
-///   let runtime = @quickjs.Runtime::new()
+///   let runtime = @core.Runtime::new()
 ///   defer runtime.destroy()
 ///   let context = runtime.new_context()
 ///   defer context.destroy()
@@ -434,7 +434,7 @@ pub fn Context::parse_json(
 /// # Example
 /// ```mbt check
 /// test {
-///   let runtime = @quickjs.Runtime::new()
+///   let runtime = @core.Runtime::new()
 ///   defer runtime.destroy()
 ///   let context = runtime.new_context()
 ///   defer context.destroy()

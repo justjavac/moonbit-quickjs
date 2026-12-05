@@ -1,0 +1,7 @@
+import {
+  "justjavac/quickjs/native",
+  "moonbit-community/ffi",
+  "moonbitlang/x/encoding",
+}
+
+supported_targets = "+native"

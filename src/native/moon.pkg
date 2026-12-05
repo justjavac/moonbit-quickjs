@@ -1,0 +1,23 @@
+supported_targets = "+native"
+
+// The vendored QuickJS engine and every C stub live in this package. Keeping
+// them together avoids cross-package header paths while letting the MoonBit
+// API package stay free of build details.
+// See scripts/vendor_quickjs.py for how the vendored sources are produced.
+
+options(
+  "native-stub": [
+    "stub_internal.c",
+    "stub_runtime.c",
+    "stub_context.c",
+    "stub_value.c",
+    "stub_host_callback.c",
+    "stub_module_loader.c",
+    "stub_fs_module.c",
+    "quickjs.c",
+    "cutils.c",
+    "dtoa.c",
+    "libregexp.c",
+    "libunicode.c",
+  ],
+)

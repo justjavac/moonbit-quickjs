@@ -5,6 +5,7 @@
 /// queue shared by contexts created from it. Create one runtime first, then
 /// derive the contexts that should share its memory limits and job queue.
 pub fn Runtime::new() -> Runtime {
+  @native.link()
   quickjs_runtime_new()
 }
 
@@ -179,7 +180,7 @@ pub fn Runtime::is_job_pending(self : Runtime) -> Bool {
 /// # Example
 /// ```mbt check
 /// test {
-///   let runtime = @quickjs.Runtime::new()
+///   let runtime = @core.Runtime::new()
 ///   defer runtime.destroy()
 ///   let context = runtime.new_context()
 ///   defer context.destroy()

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Vendor QuickJS C sources into ``src/`` and apply the MSVC compatibility patches.
+"""Vendor QuickJS C sources into ``src/native/`` and apply the MSVC compatibility patches.
 
 The bindings no longer link a prebuilt quickjs.lib / libquickjs.a. Instead the
 QuickJS engine is compiled from these sources as MoonBit ``native-stub`` files.
@@ -19,7 +19,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SRC = ROOT / "src"
+SRC = ROOT / "src" / "native"
 DEFAULT_SOURCE = ROOT / "target" / "quickjs-src"
 
 UPSTREAM_URL = "https://github.com/bellard/quickjs.git"
@@ -34,7 +34,7 @@ C_SOURCES = [
     "libunicode.c",
 ]
 
-# src/quickjs.h is deliberately NOT overwritten: it is the exported header with
+# src/native/quickjs.h is deliberately NOT overwritten: it is the exported header with
 # the MSVC fix already applied (`return v;` instead of `return (JSValue)v;`).
 HEADERS = [
     "cutils.h",
@@ -278,7 +278,7 @@ def main() -> int:
     parser.add_argument(
         "--check",
         action="store_true",
-        help="verify src/ matches a fresh vendor run without writing anything",
+        help="verify src/native/ matches a fresh vendor run without writing anything",
     )
     args = parser.parse_args()
 
@@ -316,7 +316,7 @@ def main() -> int:
     exported_header = (SRC / "quickjs.h").read_text(encoding="utf-8")
     if "return (JSValue)v;" in exported_header:
         raise SystemExit(
-            "vendor_quickjs.py: src/quickjs.h lost its MSVC fix "
+            "vendor_quickjs.py: src/native/quickjs.h lost its MSVC fix "
             "(`return v;`); re-apply it or regenerate the exported header."
         )
 
@@ -337,7 +337,7 @@ def main() -> int:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(content, encoding="utf-8", newline="\n")
     print(f"vendored QuickJS {version} from {UPSTREAM_TAG}")
-    print(f"  {len(C_SOURCES)} C sources + {len(HEADERS)} headers + 3 build shims -> src/")
+    print(f"  {len(C_SOURCES)} C sources + {len(HEADERS)} headers + 3 build shims -> src/native/")
     print(f"  updated {len(changed)} file(s)")
     return 0
 
