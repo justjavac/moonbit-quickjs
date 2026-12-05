@@ -19,6 +19,7 @@ files, no Node.js prebuild script, and nothing to install before `moon add`.
   Linux, and macOS
 - Explicit lifecycle management for runtimes, contexts, and values
 - Routines for evaluation, JSON parsing, property access, and Promise jobs
+- Host callbacks exposed as JavaScript globals with JSON argument and result bridging
 
 ## Supported Targets and Platforms
 
