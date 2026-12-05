@@ -119,3 +119,17 @@ extern "C" fn quickjs_runtime_take_job_context(runtime : Runtime) -> Context = "
 /// Returns the status of the most recent job execution.
 #borrow(runtime)
 extern "C" fn quickjs_runtime_last_job_status(runtime : Runtime) -> Int32 = "moonbit_quickjs_runtime_last_job_status"
+
+///|
+/// Installs a filesystem-backed ES module loader on this runtime.
+#borrow(runtime, base_dir)
+extern "C" fn quickjs_runtime_enable_fs_module_loader(
+  runtime : Runtime,
+  base_dir : Bytes,
+  base_dir_len : Int32,
+) -> Int32 = "moonbit_quickjs_runtime_enable_fs_module_loader"
+
+///|
+/// Removes any registered ES module loader from this runtime.
+#borrow(runtime)
+extern "C" fn quickjs_runtime_disable_module_loader(runtime : Runtime) -> Int32 = "moonbit_quickjs_runtime_disable_module_loader"

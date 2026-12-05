@@ -143,7 +143,31 @@ MOONBIT_FFI_EXPORT moonbit_quickjs_value_t *moonbit_quickjs_context_eval(
   int32_t flags
 ) {
   JSContext *ctx = moonbit_quickjs_require_context(context);
-  JSValue value = JS_Eval(ctx, code, (size_t)code_len, filename, flags);
+  JSValue value;
+
+  if ((flags & JS_EVAL_TYPE_MASK) == JS_EVAL_TYPE_MODULE &&
+      (flags & JS_EVAL_FLAG_COMPILE_ONLY) == 0) {
+    JSValue func_val = JS_Eval(
+      ctx,
+      code,
+      (size_t)code_len,
+      filename,
+      flags | JS_EVAL_FLAG_COMPILE_ONLY
+    );
+    if (JS_IsException(func_val)) {
+      return moonbit_quickjs_make_value(func_val, context->runtime_owner);
+    }
+    if (JS_VALUE_GET_TAG(func_val) == JS_TAG_MODULE) {
+      if (JS_ResolveModule(ctx, func_val) < 0) {
+        JS_FreeValue(ctx, func_val);
+        return moonbit_quickjs_make_value(JS_EXCEPTION, context->runtime_owner);
+      }
+      moonbit_quickjs_set_import_meta(ctx, func_val, 1);
+    }
+    value = JS_EvalFunction(ctx, func_val);
+  } else {
+    value = JS_Eval(ctx, code, (size_t)code_len, filename, flags);
+  }
   return moonbit_quickjs_make_value(value, context->runtime_owner);
 }
 

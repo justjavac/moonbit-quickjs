@@ -313,3 +313,22 @@ pub fn Value::to_string_lossy(self : Value, context : Context) -> String {
   let bytes = quickjs_value_to_bytes_exact(context, self, length)
   decode_utf8(bytes[0:length.val])
 }
+
+///|
+/// Returns the state of this Promise value, or `-1` when it is not a Promise.
+pub fn Value::promise_state(self : Value, context : Context) -> Int32 {
+  context.promise_state(self)
+}
+
+///|
+/// Returns the fulfilled value or rejection reason of a settled Promise.
+/// The caller owns the returned handle and should destroy it after use.
+pub fn Value::promise_result(self : Value, context : Context) -> Value {
+  context.promise_result(self)
+}
+
+///|
+/// Detaches this `ArrayBuffer` value in place.
+pub fn Value::detach_array_buffer(self : Value, context : Context) -> Unit {
+  context.detach_array_buffer(self)
+}

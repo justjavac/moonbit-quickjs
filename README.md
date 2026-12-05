@@ -19,7 +19,8 @@ files, no Node.js prebuild script, and nothing to install before `moon add`.
   Linux, and macOS
 - Explicit lifecycle management plus `Runtime::scope()` / `with_context()` helpers
 - Checked evaluation, conversion, and property APIs with `QuickJsError`
-- Interrupt flags, intrinsic allowlists, and a MoonBit-backed ES module loader
+- Interrupt flags, intrinsic allowlists, and both MoonBit-backed and filesystem ES module loaders
+- Promise state/result inspection and `ArrayBuffer` detachment
 - Length-aware string boundaries that preserve embedded NUL bytes
 - Routines for evaluation, JSON parsing, property access, and Promise jobs
 - Host callbacks exposed as JavaScript globals with JSON argument and result bridging
@@ -218,6 +219,7 @@ moon -C examples run json_bridge
 moon -C examples run error_handling
 moon -C examples run pending_jobs
 moon -C examples run host_callback
+moon -C examples run esm_modules
 ```
 
 ## Development
