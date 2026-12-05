@@ -3,8 +3,48 @@
 ///
 /// Most code should prefer `Runtime::new_context()`, which reads more
 /// naturally at the call site while producing the same result.
+#deprecated("Use Runtime::new_context() instead", skip_current_package=true)
 pub fn Context::new(runtime : Runtime) -> Context {
   quickjs_context_new(runtime)
+}
+
+///|
+/// Creates a context with no JavaScript intrinsics installed.
+///
+/// Use `Context::add_intrinsic()` or `Runtime::new_context_with_intrinsics()`
+/// to decide exactly which standard library objects untrusted scripts can see.
+pub fn Context::new_raw(runtime : Runtime) -> Context {
+  quickjs_context_new_raw(runtime)
+}
+
+///|
+/// Adds one named intrinsic to this context.
+///
+/// Supported names are `base`, `date`, `eval`, `string_normalize`,
+/// `regexp_compiler`, `regexp`, `json`, `proxy`, `map_set`, `typed_arrays`,
+/// `promise`, and `weak_ref`. Returns `false` for an unknown name.
+pub fn Context::add_intrinsic(self : Context, name : String) -> Bool {
+  let name_bytes = @ffi.to_cstr(name)
+  quickjs_context_add_intrinsic(self, name_bytes, cstr_len(name_bytes)) == 0
+}
+
+///|
+/// Creates a context with only the listed intrinsics.
+///
+/// This is the recommended way to build a sandbox: start with `["base"]` and
+/// add only what the plugin actually needs. An unknown name returns `Err`.
+pub fn Runtime::new_context_with_intrinsics(
+  self : Runtime,
+  names : Array[String],
+) -> Result[Context, QuickJsError] {
+  let context = Context::new_raw(self)
+  for name in names {
+    if !context.add_intrinsic(name) {
+      context.destroy()
+      return Err(QuickJsError::new("unknown QuickJS intrinsic: \{name}"))
+    }
+  }
+  Ok(context)
 }
 
 ///|
@@ -59,7 +99,87 @@ pub fn Context::eval(
   filename~ : String = "<eval>",
   flags~ : Int32 = eval_type_global,
 ) -> Value {
-  quickjs_context_eval(self, @ffi.to_cstr(code), @ffi.to_cstr(filename), flags)
+  let code_bytes = @ffi.to_cstr(code)
+  quickjs_context_eval(
+    self,
+    code_bytes,
+    cstr_len(code_bytes),
+    @ffi.to_cstr(filename),
+    flags,
+  )
+}
+
+///|
+/// Evaluates JavaScript source and returns a typed result.
+///
+/// Unlike `Context::eval()`, this consumes the pending exception and returns
+/// `Err(QuickJsError)` on failure. The caller owns the `Value` in the `Ok`
+/// case and should destroy it after use.
+pub fn Context::eval_checked(
+  self : Context,
+  code : String,
+  options~ : EvalOptions = EvalOptions::new(),
+) -> Result[Value, QuickJsError] {
+  let value = self.eval(code, filename=options.filename, flags=options.flags)
+  if value.is_exception() {
+    let error = error_from_context(self)
+    value.destroy()
+    Err(error)
+  } else {
+    Ok(value)
+  }
+}
+
+///|
+/// Parses JSON text and returns a typed result.
+pub fn Context::parse_json_checked(
+  self : Context,
+  text : String,
+  filename~ : String = "<json>",
+) -> Result[Value, QuickJsError] {
+  let value = self.parse_json(text, filename~)
+  if value.is_exception() {
+    let error = error_from_context(self)
+    value.destroy()
+    Err(error)
+  } else {
+    Ok(value)
+  }
+}
+
+///|
+/// Converts a value to a string, reporting coercion failures.
+///
+/// This preserves embedded NUL bytes because the conversion reads the exact
+/// QuickJS string length instead of stopping at the first zero byte.
+pub fn Context::try_to_string(
+  self : Context,
+  value : Value,
+) -> Result[String, QuickJsError] {
+  let length = Ref(0)
+  let bytes = quickjs_value_to_bytes_exact(self, value, length)
+  if quickjs_context_has_exception(self) {
+    Err(error_from_context(self))
+  } else {
+    Ok(decode_utf8(bytes[0:length.val]))
+  }
+}
+
+///|
+/// Evaluates `code`, passes the result to `f`, and always destroys the value.
+///
+/// This is the recommended scope helper for one-shot evaluations because it
+/// keeps the explicit `Value` lifetime correct even when `f` returns early.
+pub fn[T] Context::with_eval(
+  self : Context,
+  code : String,
+  f : (Value) -> T,
+  filename~ : String = "<eval>",
+  flags~ : Int32 = eval_type_global,
+) -> T {
+  let value = self.eval(code, filename~, flags~)
+  defer value.destroy()
+  f(value)
 }
 
 ///|
@@ -106,9 +226,11 @@ pub fn Context::define_host_function(
   let adapted : (Bytes, Bytes) -> Bytes = fn(name, args) {
     @ffi.to_cstr(callback(@ffi.from_cstr(name), @ffi.from_cstr(args)))
   }
+  let name_bytes = @ffi.to_cstr(name)
   quickjs_context_define_host_function(
     self,
-    @ffi.to_cstr(name),
+    name_bytes,
+    cstr_len(name_bytes),
     fn(callback, name, args) { callback(name, args) },
     adapted,
   ) ==
@@ -209,7 +331,8 @@ pub fn Context::new_array(self : Context) -> Value {
 /// The returned handle owns a QuickJS string value and must be destroyed by
 /// the caller.
 pub fn Context::new_string(self : Context, text : String) -> Value {
-  quickjs_context_new_string(self, @ffi.to_cstr(text))
+  let text_bytes = @ffi.to_cstr(text)
+  quickjs_context_new_string(self, text_bytes, cstr_len(text_bytes))
 }
 
 ///|
@@ -291,7 +414,13 @@ pub fn Context::parse_json(
   text : String,
   filename~ : String = "<json>",
 ) -> Value {
-  quickjs_context_parse_json(self, @ffi.to_cstr(text), @ffi.to_cstr(filename))
+  let text_bytes = @ffi.to_cstr(text)
+  quickjs_context_parse_json(
+    self,
+    text_bytes,
+    cstr_len(text_bytes),
+    @ffi.to_cstr(filename),
+  )
 }
 
 ///|
@@ -335,6 +464,7 @@ pub fn Context::json_stringify(self : Context, value : Value) -> Value {
 /// This applies QuickJS numeric coercion rules before returning the MoonBit
 /// `Int`. Use this when host code wants the converted number immediately
 /// without calling the equivalent helper on `Value`.
+#deprecated("Use Value::to_int32(context) instead", skip_current_package=true)
 pub fn Context::to_int32(self : Context, value : Value) -> Int32 {
   quickjs_value_to_int32(self, value)
 }
@@ -345,6 +475,7 @@ pub fn Context::to_int32(self : Context, value : Value) -> Int32 {
 /// This applies QuickJS numeric coercion rules before returning the MoonBit
 /// `Double`. It is the direct context-based equivalent of
 /// `Value::to_float64(context)`.
+#deprecated("Use Value::to_float64(context) instead", skip_current_package=true)
 pub fn Context::to_float64(self : Context, value : Value) -> Double {
   quickjs_value_to_float64(self, value)
 }
@@ -355,6 +486,7 @@ pub fn Context::to_float64(self : Context, value : Value) -> Double {
 /// This applies JavaScript truthiness rules through QuickJS, so numbers,
 /// strings, objects, `null`, and `undefined` behave the same way they would in
 /// script code.
+#deprecated("Use Value::to_bool(context) instead", skip_current_package=true)
 pub fn Context::to_bool(self : Context, value : Value) -> Bool {
   quickjs_value_to_bool(self, value)
 }
@@ -365,6 +497,7 @@ pub fn Context::to_bool(self : Context, value : Value) -> Bool {
 /// This is a lossy host-facing conversion that always returns a MoonBit
 /// `String`. It is especially useful for diagnostics, test assertions, and
 /// user-facing logging of JavaScript results.
+#deprecated("Use Value::to_string_lossy(context) instead", skip_current_package=true)
 pub fn Context::to_string_lossy(self : Context, value : Value) -> String {
-  @ffi.from_cstr(quickjs_value_to_string_lossy(self, value))
+  value.to_string_lossy(self)
 }

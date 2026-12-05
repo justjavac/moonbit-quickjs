@@ -2,10 +2,11 @@ name = "justjavac/quickjs"
 
 version = "0.2.1"
 
-readme = "README.mbt.md"
+readme = "src/README.mbt.md"
 
 import {
   "moonbit-community/ffi@0.1.14",
+  "moonbitlang/x@0.4.48",
 }
 
 repository = "https://github.com/justjavac/moonbit-quickjs"

@@ -4,6 +4,20 @@
 extern "C" fn quickjs_context_new(runtime : Runtime) -> Context = "moonbit_quickjs_context_new"
 
 ///|
+/// Creates a context without any JavaScript intrinsics installed.
+#borrow(runtime)
+extern "C" fn quickjs_context_new_raw(runtime : Runtime) -> Context = "moonbit_quickjs_context_new_raw"
+
+///|
+/// Adds one named JavaScript intrinsic to a raw context.
+#borrow(context, name)
+extern "C" fn quickjs_context_add_intrinsic(
+  context : Context,
+  name : Bytes,
+  name_len : Int32,
+) -> Int32 = "moonbit_quickjs_context_add_intrinsic"
+
+///|
 /// Releases the native context handle immediately.
 #borrow(context)
 extern "C" fn quickjs_context_destroy(context : Context) -> Unit = "moonbit_quickjs_context_destroy"
@@ -14,6 +28,7 @@ extern "C" fn quickjs_context_destroy(context : Context) -> Unit = "moonbit_quic
 extern "C" fn quickjs_context_eval(
   context : Context,
   code : Bytes,
+  code_len : Int32,
   filename : Bytes,
   flags : Int32,
 ) -> Value = "moonbit_quickjs_context_eval"
@@ -24,6 +39,7 @@ extern "C" fn quickjs_context_eval(
 extern "C" fn quickjs_context_define_host_function(
   context : Context,
   name : Bytes,
+  name_len : Int32,
   dispatch : FuncRef[((Bytes, Bytes) -> Bytes, Bytes, Bytes) -> Bytes],
   callback : (Bytes, Bytes) -> Bytes,
 ) -> Int32 = "moonbit_quickjs_context_define_host_function"
@@ -32,6 +48,11 @@ extern "C" fn quickjs_context_define_host_function(
 /// Returns the current global object for the context.
 #borrow(context)
 extern "C" fn quickjs_context_get_global_object(context : Context) -> Value = "moonbit_quickjs_context_get_global_object"
+
+///|
+/// Reports whether the context currently has a pending exception.
+#borrow(context)
+extern "C" fn quickjs_context_has_exception(context : Context) -> Bool = "moonbit_quickjs_context_has_exception"
 
 ///|
 /// Retrieves and clears the current pending exception.
@@ -59,6 +80,7 @@ extern "C" fn quickjs_context_new_array(context : Context) -> Value = "moonbit_q
 extern "C" fn quickjs_context_new_string(
   context : Context,
   text : Bytes,
+  text_len : Int32,
 ) -> Value = "moonbit_quickjs_context_new_string"
 
 ///|
@@ -101,6 +123,7 @@ extern "C" fn quickjs_context_new_undefined(context : Context) -> Value = "moonb
 extern "C" fn quickjs_context_parse_json(
   context : Context,
   text : Bytes,
+  text_len : Int32,
   filename : Bytes,
 ) -> Value = "moonbit_quickjs_context_parse_json"
 
@@ -111,6 +134,33 @@ extern "C" fn quickjs_context_json_stringify(
   context : Context,
   value : Value,
 ) -> Value = "moonbit_quickjs_context_json_stringify"
+
+///|
+/// Converts a JavaScript value into a 32-bit integer, reporting failures.
+#borrow(context, value, out)
+extern "C" fn quickjs_value_try_to_int32(
+  context : Context,
+  value : Value,
+  out : Ref[Int32],
+) -> Int32 = "moonbit_quickjs_value_try_to_int32"
+
+///|
+/// Converts a JavaScript value into a float, reporting failures.
+#borrow(context, value, out)
+extern "C" fn quickjs_value_try_to_float64(
+  context : Context,
+  value : Value,
+  out : Ref[Double],
+) -> Int32 = "moonbit_quickjs_value_try_to_float64"
+
+///|
+/// Converts a JavaScript value into a boolean, reporting failures.
+#borrow(context, value, out)
+extern "C" fn quickjs_value_try_to_bool(
+  context : Context,
+  value : Value,
+  out : Ref[Int32],
+) -> Int32 = "moonbit_quickjs_value_try_to_bool"
 
 ///|
 /// Converts a JavaScript value into a 32-bit integer.
@@ -131,9 +181,10 @@ extern "C" fn quickjs_value_to_float64(
 extern "C" fn quickjs_value_to_bool(context : Context, value : Value) -> Bool = "moonbit_quickjs_value_to_bool"
 
 ///|
-/// Converts a JavaScript value into a string using QuickJS coercion.
-#borrow(context, value)
-extern "C" fn quickjs_value_to_string_lossy(
+/// Converts a JavaScript value into exact UTF-8 bytes, including NULs.
+#borrow(context, value, out_len)
+extern "C" fn quickjs_value_to_bytes_exact(
   context : Context,
   value : Value,
-) -> Bytes = "moonbit_quickjs_value_to_string_lossy"
+  out_len : Ref[Int32],
+) -> Bytes = "moonbit_quickjs_value_to_bytes_exact"

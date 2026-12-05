@@ -3,6 +3,40 @@
 extern "C" fn quickjs_runtime_new() -> Runtime = "moonbit_quickjs_runtime_new"
 
 ///|
+/// Installs a MoonBit-backed source loader for ES modules.
+#borrow(runtime, dispatch, handler)
+extern "C" fn quickjs_runtime_set_module_loader(
+  runtime : Runtime,
+  dispatch : FuncRef[((Bytes) -> Bytes, Bytes) -> Bytes],
+  handler : (Bytes) -> Bytes,
+) -> Int32 = "moonbit_quickjs_runtime_set_module_loader"
+
+///|
+/// Allocates a refcounted interrupt flag owned by MoonBit.
+extern "C" fn quickjs_interrupt_flag_new() -> InterruptFlag = "moonbit_quickjs_interrupt_flag_new"
+
+///|
+/// Sets or clears the interrupt flag.
+#borrow(flag)
+extern "C" fn quickjs_interrupt_flag_set(
+  flag : InterruptFlag,
+  value : Bool,
+) -> Unit = "moonbit_quickjs_interrupt_flag_set"
+
+///|
+/// Installs a QuickJS interrupt handler backed by the given flag.
+#borrow(runtime, flag)
+extern "C" fn quickjs_runtime_set_interrupt(
+  runtime : Runtime,
+  flag : InterruptFlag,
+) -> Unit = "moonbit_quickjs_runtime_set_interrupt"
+
+///|
+/// Removes the QuickJS interrupt handler from the runtime.
+#borrow(runtime)
+extern "C" fn quickjs_runtime_clear_interrupt(runtime : Runtime) -> Unit = "moonbit_quickjs_runtime_clear_interrupt"
+
+///|
 /// Releases the native runtime handle immediately.
 #borrow(runtime)
 extern "C" fn quickjs_runtime_destroy(runtime : Runtime) -> Unit = "moonbit_quickjs_runtime_destroy"
@@ -63,3 +97,25 @@ extern "C" fn quickjs_runtime_is_job_pending(runtime : Runtime) -> Bool = "moonb
 /// Runs one pending job from the QuickJS job queue.
 #borrow(runtime)
 extern "C" fn quickjs_runtime_execute_pending_job(runtime : Runtime) -> Int32 = "moonbit_quickjs_runtime_execute_pending_job"
+
+///|
+/// Runs one pending job and records the context that owns it.
+#borrow(runtime)
+extern "C" fn quickjs_runtime_execute_pending_job_ex(
+  runtime : Runtime,
+) -> Int32 = "moonbit_quickjs_runtime_execute_pending_job_ex"
+
+///|
+/// Reports whether a job context is waiting to be taken.
+#borrow(runtime)
+extern "C" fn quickjs_runtime_has_job_context(runtime : Runtime) -> Bool = "moonbit_quickjs_runtime_has_job_context"
+
+///|
+/// Takes ownership of the context recorded by the last job execution.
+#borrow(runtime)
+extern "C" fn quickjs_runtime_take_job_context(runtime : Runtime) -> Context = "moonbit_quickjs_runtime_take_job_context"
+
+///|
+/// Returns the status of the most recent job execution.
+#borrow(runtime)
+extern "C" fn quickjs_runtime_last_job_status(runtime : Runtime) -> Int32 = "moonbit_quickjs_runtime_last_job_status"

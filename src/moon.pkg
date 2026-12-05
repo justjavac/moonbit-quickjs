@@ -1,5 +1,6 @@
 import {
   "moonbit-community/ffi",
+  "moonbitlang/x/encoding",
 }
 
 supported_targets = "+native"
@@ -11,7 +12,12 @@ supported_targets = "+native"
 
 options(
   "native-stub": [
-    "stub.c",
+    "stub_internal.c",
+    "stub_runtime.c",
+    "stub_context.c",
+    "stub_value.c",
+    "stub_host_callback.c",
+    "stub_module_loader.c",
     "quickjs.c",
     "cutils.c",
     "dtoa.c",

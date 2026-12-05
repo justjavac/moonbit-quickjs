@@ -5,6 +5,7 @@ extern "C" fn quickjs_value_get_property_str(
   context : Context,
   target : Value,
   name : Bytes,
+  name_len : Int32,
 ) -> Value = "moonbit_quickjs_value_get_property_str"
 
 ///|
@@ -14,6 +15,7 @@ extern "C" fn quickjs_value_set_property_str(
   context : Context,
   target : Value,
   property_name : Bytes,
+  name_len : Int32,
   property : Value,
 ) -> Int32 = "moonbit_quickjs_value_set_property_str"
 

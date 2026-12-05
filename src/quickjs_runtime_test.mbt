@@ -35,6 +35,7 @@ test "runtime settings and pending jobs" {
 }
 
 ///|
+#warnings("-deprecated")
 test "context constructor is equivalent to runtime.new_context" {
   let runtime = @quickjs.Runtime::new()
   defer runtime.destroy()

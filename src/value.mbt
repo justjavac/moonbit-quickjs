@@ -92,7 +92,13 @@ pub fn Value::get_property(
   context : Context,
   name : String,
 ) -> Value {
-  quickjs_value_get_property_str(context, self, @ffi.to_cstr(name))
+  let name_bytes = @ffi.to_cstr(name)
+  quickjs_value_get_property_str(
+    context,
+    self,
+    name_bytes,
+    cstr_len(name_bytes),
+  )
 }
 
 ///|
@@ -129,7 +135,14 @@ pub fn Value::set_property(
   name : String,
   property : Value,
 ) -> Int32 {
-  quickjs_value_set_property_str(context, self, @ffi.to_cstr(name), property)
+  let name_bytes = @ffi.to_cstr(name)
+  quickjs_value_set_property_str(
+    context,
+    self,
+    name_bytes,
+    cstr_len(name_bytes),
+    property,
+  )
 }
 
 ///|
@@ -184,12 +197,92 @@ pub fn Value::set_index(
 }
 
 ///|
+/// Converts this value to a 32-bit integer, reporting coercion failures.
+///
+/// Failures such as `Symbol`, `BigInt`, or a throwing `valueOf()` return
+/// `Err(QuickJsError)` instead of silently producing `0`.
+pub fn Value::try_to_int32(
+  self : Value,
+  context : Context,
+) -> Result[Int32, QuickJsError] {
+  let out = Ref(0)
+  let status = quickjs_value_try_to_int32(context, self, out)
+  if status < 0 {
+    Err(error_from_context(context))
+  } else {
+    Ok(out.val)
+  }
+}
+
+///|
+/// Converts this value to a float, reporting coercion failures.
+pub fn Value::try_to_float64(
+  self : Value,
+  context : Context,
+) -> Result[Double, QuickJsError] {
+  let out = Ref(0.0)
+  let status = quickjs_value_try_to_float64(context, self, out)
+  if status < 0 {
+    Err(error_from_context(context))
+  } else {
+    Ok(out.val)
+  }
+}
+
+///|
+/// Converts this value to a boolean, reporting coercion failures.
+pub fn Value::try_to_bool(
+  self : Value,
+  context : Context,
+) -> Result[Bool, QuickJsError] {
+  let out = Ref(0)
+  let status = quickjs_value_try_to_bool(context, self, out)
+  if status < 0 {
+    Err(error_from_context(context))
+  } else {
+    Ok(out.val != 0)
+  }
+}
+
+///|
+/// Sets a named property, reporting failures instead of returning a raw code.
+pub fn Value::try_set_property(
+  self : Value,
+  context : Context,
+  name : String,
+  property : Value,
+) -> Result[Unit, QuickJsError] {
+  let status = self.set_property(context, name, property)
+  if status < 0 {
+    Err(error_from_context(context))
+  } else {
+    Ok(())
+  }
+}
+
+///|
+/// Sets an indexed property, reporting failures instead of returning a raw code.
+pub fn Value::try_set_index(
+  self : Value,
+  context : Context,
+  index : UInt32,
+  property : Value,
+) -> Result[Unit, QuickJsError] {
+  let status = self.set_index(context, index, property)
+  if status < 0 {
+    Err(error_from_context(context))
+  } else {
+    Ok(())
+  }
+}
+
+///|
 /// Converts this value to a 32-bit integer with the given context.
 ///
 /// This delegates to `Context::to_int32()` and therefore follows the same
 /// QuickJS coercion rules used during script execution.
 pub fn Value::to_int32(self : Value, context : Context) -> Int32 {
-  context.to_int32(self)
+  quickjs_value_to_int32(context, self)
 }
 
 ///|
@@ -198,7 +291,7 @@ pub fn Value::to_int32(self : Value, context : Context) -> Int32 {
 /// This is convenient when chaining property access and numeric conversion from
 /// the value handle itself.
 pub fn Value::to_float64(self : Value, context : Context) -> Double {
-  context.to_float64(self)
+  quickjs_value_to_float64(context, self)
 }
 
 ///|
@@ -207,7 +300,7 @@ pub fn Value::to_float64(self : Value, context : Context) -> Double {
 /// The result follows normal JavaScript truthiness semantics through the owning
 /// context.
 pub fn Value::to_bool(self : Value, context : Context) -> Bool {
-  context.to_bool(self)
+  quickjs_value_to_bool(context, self)
 }
 
 ///|
@@ -216,5 +309,7 @@ pub fn Value::to_bool(self : Value, context : Context) -> Bool {
 /// Use this for host-facing logging and assertions when you want JavaScript
 /// string coercion applied automatically.
 pub fn Value::to_string_lossy(self : Value, context : Context) -> String {
-  context.to_string_lossy(self)
+  let length = Ref(0)
+  let bytes = quickjs_value_to_bytes_exact(context, self, length)
+  decode_utf8(bytes[0:length.val])
 }
