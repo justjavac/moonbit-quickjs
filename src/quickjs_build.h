@@ -8,7 +8,7 @@
 #define MOONBIT_QUICKJS_BUILD_H
 
 #ifndef CONFIG_VERSION
-#define CONFIG_VERSION "2025-09-13"
+#define CONFIG_VERSION "2026-06-04"
 #endif
 
 #if defined(_MSC_VER)

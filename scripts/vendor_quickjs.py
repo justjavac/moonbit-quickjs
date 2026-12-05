@@ -23,7 +23,7 @@ SRC = ROOT / "src"
 DEFAULT_SOURCE = ROOT / "target" / "quickjs-src"
 
 UPSTREAM_URL = "https://github.com/bellard/quickjs.git"
-UPSTREAM_TAG = "d7ae12ae71dfd6ab2997527d295014a8996fa0f9"
+UPSTREAM_TAG = "3d5e064e9dd67c70f7962836505a7fa067bf0a4e"
 
 # Only the engine core is needed; quickjs-libc.c / qjs.c / qjsc.c are excluded.
 C_SOURCES = [
@@ -53,16 +53,16 @@ HEADERS = [
 # harmless on GCC/Clang, so the vendored tree is identical on every platform.
 QUICKJS_C_PATCHES = [
     (
-        "#if defined(EMSCRIPTEN)\n#define DIRECT_DISPATCH  0\n#else\n#define DIRECT_DISPATCH  1\n#endif",
-        "#if defined(EMSCRIPTEN) || defined(_WIN32)\n#define DIRECT_DISPATCH  0\n#else\n#define DIRECT_DISPATCH  1\n#endif",
+        "#if defined(__EMSCRIPTEN__)\n#define DIRECT_DISPATCH  0\n#else\n#define DIRECT_DISPATCH  1\n#endif",
+        "#if defined(__EMSCRIPTEN__) || defined(_WIN32)\n#define DIRECT_DISPATCH  0\n#else\n#define DIRECT_DISPATCH  1\n#endif",
     ),
     ("-1.0 / 0.0", "-INFINITY"),
     ("1.0 / 0.0", "INFINITY"),
     (
         "/* define to include Atomics.* operations which depend on the OS\n"
-        "   threads */\n#if !defined(EMSCRIPTEN)\n#define CONFIG_ATOMICS\n#endif",
+        "   threads */\n#if !defined(__EMSCRIPTEN__)\n#define CONFIG_ATOMICS\n#endif",
         "/* define to include Atomics.* operations which depend on the OS\n"
-        "   threads */\n#if !defined(EMSCRIPTEN) && !defined(_WIN32)\n#define CONFIG_ATOMICS\n#endif",
+        "   threads */\n#if !defined(__EMSCRIPTEN__) && !defined(_WIN32)\n#define CONFIG_ATOMICS\n#endif",
     ),
     ("prop = js_symbol_to_atom(ctx, (JSValue)name);", "prop = js_symbol_to_atom(ctx, name);"),
     (
