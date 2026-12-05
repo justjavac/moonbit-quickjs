@@ -3,7 +3,7 @@ name = "justjavac/quickjs_test262"
 version = "0.1.0"
 
 import {
-  "justjavac/quickjs@0.2.1",
+  "justjavac/quickjs@0.2.2",
   "moonbitlang/x@0.4.48",
 }
 

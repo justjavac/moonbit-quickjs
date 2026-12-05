@@ -30,6 +30,27 @@ test "invalid host callback names are rejected" {
 }
 
 ///|
+test "failed host callback replacement leaves no stale slot" {
+  let runtime = @quickjs.Runtime::new()
+  defer runtime.destroy()
+  let context = runtime.new_context()
+  defer context.destroy()
+
+  assert_true(context.define_host_function("Fus.call", (_, _) => "1"))
+  let broken = context.eval("globalThis.Fus = 1")
+  defer broken.destroy()
+  assert_true(!broken.is_exception())
+  assert_true(!context.define_host_function("Fus.call", (_, _) => "2"))
+  ignore(context.exception_message())
+
+  assert_true(context.define_host_function("After.call", (_, _) => "3"))
+  assert_eq(
+    context.with_eval("After.call()", value => value.to_int32(context)),
+    3,
+  )
+}
+
+///|
 test "host callbacks can re-enter JavaScript" {
   let runtime = @quickjs.Runtime::new()
   defer runtime.destroy()

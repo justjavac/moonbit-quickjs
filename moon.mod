@@ -1,6 +1,6 @@
 name = "justjavac/quickjs"
 
-version = "0.2.1"
+version = "0.2.2"
 
 readme = "src/README.mbt.md"
 
