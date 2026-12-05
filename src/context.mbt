@@ -63,6 +63,61 @@ pub fn Context::eval(
 }
 
 ///|
+/// Evaluates JavaScript source and returns a typed result.
+///
+/// Unlike `Context::eval()`, this consumes the pending exception and returns
+/// `Err(QuickJsError)` on failure. The caller owns the `Value` in the `Ok`
+/// case and should destroy it after use.
+pub fn Context::eval_checked(
+  self : Context,
+  code : String,
+  options~ : EvalOptions = EvalOptions::new(),
+) -> Result[Value, QuickJsError] {
+  let value = self.eval(code, filename=options.filename, flags=options.flags)
+  if value.is_exception() {
+    let error = error_from_context(self)
+    value.destroy()
+    Err(error)
+  } else {
+    Ok(value)
+  }
+}
+
+///|
+/// Parses JSON text and returns a typed result.
+pub fn Context::parse_json_checked(
+  self : Context,
+  text : String,
+  filename~ : String = "<json>",
+) -> Result[Value, QuickJsError] {
+  let value = self.parse_json(text, filename~)
+  if value.is_exception() {
+    let error = error_from_context(self)
+    value.destroy()
+    Err(error)
+  } else {
+    Ok(value)
+  }
+}
+
+///|
+/// Converts a value to a string, reporting coercion failures.
+///
+/// This preserves embedded NUL bytes because the conversion reads the exact
+/// QuickJS string length instead of stopping at the first zero byte.
+pub fn Context::try_to_string(
+  self : Context,
+  value : Value,
+) -> Result[String, QuickJsError] {
+  let bytes = quickjs_value_to_string_lossy(self, value)
+  if quickjs_context_has_exception(self) {
+    Err(error_from_context(self))
+  } else {
+    Ok(@ffi.from_cstr(bytes))
+  }
+}
+
+///|
 /// Evaluates `code`, passes the result to `f`, and always destroys the value.
 ///
 /// This is the recommended scope helper for one-shot evaluations because it

@@ -86,6 +86,13 @@ MOONBIT_FFI_EXPORT moonbit_quickjs_value_t *moonbit_quickjs_context_get_global_o
   return moonbit_quickjs_make_value(JS_GetGlobalObject(ctx), context->runtime_owner);
 }
 
+MOONBIT_FFI_EXPORT int32_t moonbit_quickjs_context_has_exception(
+  moonbit_quickjs_context_t *context
+) {
+  JSContext *ctx = moonbit_quickjs_require_context(context);
+  return JS_HasException(ctx);
+}
+
 MOONBIT_FFI_EXPORT moonbit_quickjs_value_t *moonbit_quickjs_context_get_exception(
   moonbit_quickjs_context_t *context
 ) {

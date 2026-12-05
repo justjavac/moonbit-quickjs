@@ -34,6 +34,11 @@ extern "C" fn quickjs_context_define_host_function(
 extern "C" fn quickjs_context_get_global_object(context : Context) -> Value = "moonbit_quickjs_context_get_global_object"
 
 ///|
+/// Reports whether the context currently has a pending exception.
+#borrow(context)
+extern "C" fn quickjs_context_has_exception(context : Context) -> Bool = "moonbit_quickjs_context_has_exception"
+
+///|
 /// Retrieves and clears the current pending exception.
 #borrow(context)
 extern "C" fn quickjs_context_get_exception(context : Context) -> Value = "moonbit_quickjs_context_get_exception"
@@ -111,6 +116,33 @@ extern "C" fn quickjs_context_json_stringify(
   context : Context,
   value : Value,
 ) -> Value = "moonbit_quickjs_context_json_stringify"
+
+///|
+/// Converts a JavaScript value into a 32-bit integer, reporting failures.
+#borrow(context, value, out)
+extern "C" fn quickjs_value_try_to_int32(
+  context : Context,
+  value : Value,
+  out : Ref[Int32],
+) -> Int32 = "moonbit_quickjs_value_try_to_int32"
+
+///|
+/// Converts a JavaScript value into a float, reporting failures.
+#borrow(context, value, out)
+extern "C" fn quickjs_value_try_to_float64(
+  context : Context,
+  value : Value,
+  out : Ref[Double],
+) -> Int32 = "moonbit_quickjs_value_try_to_float64"
+
+///|
+/// Converts a JavaScript value into a boolean, reporting failures.
+#borrow(context, value, out)
+extern "C" fn quickjs_value_try_to_bool(
+  context : Context,
+  value : Value,
+  out : Ref[Int32],
+) -> Int32 = "moonbit_quickjs_value_try_to_bool"
 
 ///|
 /// Converts a JavaScript value into a 32-bit integer.

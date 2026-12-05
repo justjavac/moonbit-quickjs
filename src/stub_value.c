@@ -157,6 +157,40 @@ MOONBIT_FFI_EXPORT int32_t moonbit_quickjs_value_is_object(
   return JS_IsObject(moonbit_quickjs_require_value(value));
 }
 
+MOONBIT_FFI_EXPORT int32_t moonbit_quickjs_value_try_to_int32(
+  moonbit_quickjs_context_t *context,
+  moonbit_quickjs_value_t *value,
+  int32_t *out
+) {
+  JSContext *ctx = moonbit_quickjs_require_context(context);
+  *out = 0;
+  return JS_ToInt32(ctx, out, moonbit_quickjs_require_value(value));
+}
+
+MOONBIT_FFI_EXPORT int32_t moonbit_quickjs_value_try_to_float64(
+  moonbit_quickjs_context_t *context,
+  moonbit_quickjs_value_t *value,
+  double *out
+) {
+  JSContext *ctx = moonbit_quickjs_require_context(context);
+  *out = 0.0;
+  return JS_ToFloat64(ctx, out, moonbit_quickjs_require_value(value));
+}
+
+MOONBIT_FFI_EXPORT int32_t moonbit_quickjs_value_try_to_bool(
+  moonbit_quickjs_context_t *context,
+  moonbit_quickjs_value_t *value,
+  int32_t *out
+) {
+  JSContext *ctx = moonbit_quickjs_require_context(context);
+  *out = 0;
+  int32_t result = JS_ToBool(ctx, moonbit_quickjs_require_value(value));
+  if (result >= 0) {
+    *out = result;
+  }
+  return result;
+}
+
 MOONBIT_FFI_EXPORT int32_t moonbit_quickjs_value_to_int32(
   moonbit_quickjs_context_t *context,
   moonbit_quickjs_value_t *value

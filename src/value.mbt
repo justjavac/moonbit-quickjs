@@ -184,6 +184,86 @@ pub fn Value::set_index(
 }
 
 ///|
+/// Converts this value to a 32-bit integer, reporting coercion failures.
+///
+/// Failures such as `Symbol`, `BigInt`, or a throwing `valueOf()` return
+/// `Err(QuickJsError)` instead of silently producing `0`.
+pub fn Value::try_to_int32(
+  self : Value,
+  context : Context,
+) -> Result[Int32, QuickJsError] {
+  let out = Ref(0)
+  let status = quickjs_value_try_to_int32(context, self, out)
+  if status < 0 {
+    Err(error_from_context(context))
+  } else {
+    Ok(out.val)
+  }
+}
+
+///|
+/// Converts this value to a float, reporting coercion failures.
+pub fn Value::try_to_float64(
+  self : Value,
+  context : Context,
+) -> Result[Double, QuickJsError] {
+  let out = Ref(0.0)
+  let status = quickjs_value_try_to_float64(context, self, out)
+  if status < 0 {
+    Err(error_from_context(context))
+  } else {
+    Ok(out.val)
+  }
+}
+
+///|
+/// Converts this value to a boolean, reporting coercion failures.
+pub fn Value::try_to_bool(
+  self : Value,
+  context : Context,
+) -> Result[Bool, QuickJsError] {
+  let out = Ref(0)
+  let status = quickjs_value_try_to_bool(context, self, out)
+  if status < 0 {
+    Err(error_from_context(context))
+  } else {
+    Ok(out.val != 0)
+  }
+}
+
+///|
+/// Sets a named property, reporting failures instead of returning a raw code.
+pub fn Value::try_set_property(
+  self : Value,
+  context : Context,
+  name : String,
+  property : Value,
+) -> Result[Unit, QuickJsError] {
+  let status = self.set_property(context, name, property)
+  if status < 0 {
+    Err(error_from_context(context))
+  } else {
+    Ok(())
+  }
+}
+
+///|
+/// Sets an indexed property, reporting failures instead of returning a raw code.
+pub fn Value::try_set_index(
+  self : Value,
+  context : Context,
+  index : UInt32,
+  property : Value,
+) -> Result[Unit, QuickJsError] {
+  let status = self.set_index(context, index, property)
+  if status < 0 {
+    Err(error_from_context(context))
+  } else {
+    Ok(())
+  }
+}
+
+///|
 /// Converts this value to a 32-bit integer with the given context.
 ///
 /// This delegates to `Context::to_int32()` and therefore follows the same
