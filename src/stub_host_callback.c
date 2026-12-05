@@ -150,11 +150,21 @@ static JSValue moonbit_quickjs_host_call(
 
   name = moonbit_quickjs_copy_cstring_len(entry->name, strlen(entry->name));
   result = entry->dispatch(entry->handler, name, args_json);
+  /* name and args_json were borrowed by the callback; result is owned by C. */
+  moonbit_decref(name);
+  moonbit_decref(args_json);
   result_text = (const char *)result;
   if (result_text == NULL) {
     return JS_ThrowTypeError(context, "host callback returned no result");
   }
-  return JS_ParseJSON(context, result_text, strlen(result_text), "<host-callback>");
+  JSValue parsed = JS_ParseJSON(
+    context,
+    result_text,
+    strlen(result_text),
+    "<host-callback>"
+  );
+  moonbit_decref(result);
+  return parsed;
 }
 
 MOONBIT_FFI_EXPORT int32_t moonbit_quickjs_context_define_host_function(

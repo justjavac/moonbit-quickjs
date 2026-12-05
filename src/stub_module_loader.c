@@ -27,8 +27,12 @@ static JSModuleDef *moonbit_quickjs_module_loader(
 
   name = moonbit_quickjs_copy_cstring_len(module_name, strlen(module_name));
   source = runtime->module_dispatch(runtime->module_handler, name);
+  moonbit_decref(name);
   source_text = (const char *)source;
   if (source_text == NULL || source_text[0] == '\0') {
+    if (source != NULL) {
+      moonbit_decref(source);
+    }
     JS_ThrowReferenceError(ctx, "module not found");
     return NULL;
   }
@@ -40,6 +44,7 @@ static JSModuleDef *moonbit_quickjs_module_loader(
     module_name,
     JS_EVAL_TYPE_MODULE | JS_EVAL_FLAG_COMPILE_ONLY
   );
+  moonbit_decref(source);
   if (JS_IsException(module_value)) {
     return NULL;
   }

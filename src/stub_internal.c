@@ -47,9 +47,11 @@ moonbit_quickjs_runtime_t *moonbit_quickjs_require_runtime_owner(
   return value->runtime_owner;
 }
 
-/* The returned Bytes is a freshly allocated MoonBit byte array with a trailing
- * NUL. C owns that allocation until the MoonBit side takes it; the calling
- * MoonBit closure borrows it for the duration of the call. */
+/* The returned Bytes is a freshly allocated MoonBit byte array with dynamic
+ * refcount 1 and a trailing NUL. It is an owned value: a C caller must either
+ * transfer it to MoonBit as a return value or call moonbit_decref() when done.
+ * Bytes passed into a MoonBit callback are borrowed for that call only, so the
+ * C caller remains responsible for releasing them afterwards. */
 moonbit_bytes_t moonbit_quickjs_copy_cstring_len(
   const char *str,
   size_t len
