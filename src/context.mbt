@@ -63,6 +63,23 @@ pub fn Context::eval(
 }
 
 ///|
+/// Evaluates `code`, passes the result to `f`, and always destroys the value.
+///
+/// This is the recommended scope helper for one-shot evaluations because it
+/// keeps the explicit `Value` lifetime correct even when `f` returns early.
+pub fn[T] Context::with_eval(
+  self : Context,
+  code : String,
+  f : (Value) -> T,
+  filename~ : String = "<eval>",
+  flags~ : Int32 = eval_type_global,
+) -> T {
+  let value = self.eval(code, filename~, flags~)
+  defer value.destroy()
+  f(value)
+}
+
+///|
 /// Defines a JavaScript global function whose implementation runs in MoonBit.
 ///
 /// `name` may contain dots to create a nested path such as `Fus.hostCall`.

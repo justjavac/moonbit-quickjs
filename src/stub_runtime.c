@@ -10,7 +10,29 @@ void moonbit_quickjs_runtime_finalize(void *self) {
     JS_FreeRuntime(runtime->runtime);
     runtime->runtime = NULL;
   }
+  if (runtime->interrupt_flag != NULL) {
+    moonbit_decref(runtime->interrupt_flag);
+    runtime->interrupt_flag = NULL;
+  }
   runtime->magic = 0;
+}
+
+static void moonbit_quickjs_interrupt_flag_finalize(void *self) {
+  moonbit_quickjs_interrupt_flag_t *flag = self;
+
+  if (flag == NULL || flag->magic != MOONBIT_QUICKJS_FLAG_MAGIC) {
+    return;
+  }
+  flag->magic = 0;
+  flag->flag = 0;
+}
+
+static int moonbit_quickjs_interrupt_cb(JSRuntime *rt, void *opaque) {
+  moonbit_quickjs_interrupt_flag_t *flag = opaque;
+
+  (void)rt;
+  return flag != NULL && flag->magic == MOONBIT_QUICKJS_FLAG_MAGIC &&
+         flag->flag != 0;
 }
 
 moonbit_quickjs_runtime_t *moonbit_quickjs_make_runtime(JSRuntime *runtime) {
@@ -26,7 +48,63 @@ moonbit_quickjs_runtime_t *moonbit_quickjs_make_runtime(JSRuntime *runtime) {
   );
   wrapped->magic = MOONBIT_QUICKJS_RUNTIME_MAGIC;
   wrapped->runtime = runtime;
+  wrapped->interrupt_flag = NULL;
   return wrapped;
+}
+
+MOONBIT_FFI_EXPORT moonbit_quickjs_interrupt_flag_t *
+moonbit_quickjs_interrupt_flag_new(void) {
+  moonbit_quickjs_interrupt_flag_t *flag = moonbit_make_external_object(
+    moonbit_quickjs_interrupt_flag_finalize,
+    sizeof(moonbit_quickjs_interrupt_flag_t)
+  );
+  flag->magic = MOONBIT_QUICKJS_FLAG_MAGIC;
+  flag->flag = 0;
+  return flag;
+}
+
+MOONBIT_FFI_EXPORT int32_t moonbit_quickjs_interrupt_flag_set(
+  moonbit_quickjs_interrupt_flag_t *flag,
+  int32_t value
+) {
+  if (flag == NULL || flag->magic != MOONBIT_QUICKJS_FLAG_MAGIC) {
+    moonbit_quickjs_diagnose_stale("InterruptFlag");
+  }
+  flag->flag = value;
+  return 0;
+}
+
+MOONBIT_FFI_EXPORT int32_t moonbit_quickjs_runtime_set_interrupt(
+  moonbit_quickjs_runtime_t *runtime,
+  moonbit_quickjs_interrupt_flag_t *flag
+) {
+  JSRuntime *rt = moonbit_quickjs_require_runtime(runtime);
+
+  if (flag != NULL && flag->magic != MOONBIT_QUICKJS_FLAG_MAGIC) {
+    moonbit_quickjs_diagnose_stale("InterruptFlag");
+  }
+  JS_SetInterruptHandler(rt, moonbit_quickjs_interrupt_cb, flag);
+  if (flag != NULL) {
+    moonbit_incref(flag);
+  }
+  if (runtime->interrupt_flag != NULL) {
+    moonbit_decref(runtime->interrupt_flag);
+  }
+  runtime->interrupt_flag = flag;
+  return 0;
+}
+
+MOONBIT_FFI_EXPORT int32_t moonbit_quickjs_runtime_clear_interrupt(
+  moonbit_quickjs_runtime_t *runtime
+) {
+  JSRuntime *rt = moonbit_quickjs_require_runtime(runtime);
+
+  JS_SetInterruptHandler(rt, NULL, NULL);
+  if (runtime->interrupt_flag != NULL) {
+    moonbit_decref(runtime->interrupt_flag);
+    runtime->interrupt_flag = NULL;
+  }
+  return 0;
 }
 
 MOONBIT_FFI_EXPORT moonbit_quickjs_runtime_t *moonbit_quickjs_runtime_new(void) {

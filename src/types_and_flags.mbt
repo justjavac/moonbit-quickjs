@@ -27,6 +27,15 @@
 pub type Runtime
 
 ///|
+/// A shared flag that can interrupt long-running JavaScript on a runtime.
+///
+/// Create one flag, attach it with `Runtime::set_interrupt()`, and set it from
+/// the host (for example from a deadline timer) to abort the current script.
+/// Clearing the flag lets the same runtime be reused afterwards.
+#external
+pub type InterruptFlag
+
+///|
 /// Represents a QuickJS execution context created from a runtime.
 ///
 /// Contexts hold JavaScript globals, evaluation state, and exception state.

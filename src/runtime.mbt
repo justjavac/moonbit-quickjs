@@ -9,6 +9,63 @@ pub fn Runtime::new() -> Runtime {
 }
 
 ///|
+/// Creates an interrupt flag that can stop JavaScript running on a runtime.
+///
+/// Attach it with `Runtime::set_interrupt()` and set it to `true` from the host
+/// when a deadline expires. The flag is refcounted, so the runtime keeps it
+/// alive until the runtime is destroyed or the handler is cleared.
+pub fn InterruptFlag::new() -> InterruptFlag {
+  quickjs_interrupt_flag_new()
+}
+
+///|
+/// Sets or clears the interrupt flag.
+///
+/// Setting it to `true` aborts the current JavaScript execution with an
+/// "interrupted" error. Clearing it makes the runtime reusable for later work.
+pub fn InterruptFlag::set(self : InterruptFlag, value : Bool) -> Unit {
+  quickjs_interrupt_flag_set(self, value)
+}
+
+///|
+/// Installs an interrupt flag on this runtime.
+///
+/// QuickJS checks the flag frequently while interpreting JavaScript, including
+/// inside tight loops. Replacing an existing handler is safe; the old flag is
+/// released automatically.
+pub fn Runtime::set_interrupt(self : Runtime, flag : InterruptFlag) -> Unit {
+  quickjs_runtime_set_interrupt(self, flag)
+}
+
+///|
+/// Removes the interrupt handler from this runtime.
+pub fn Runtime::clear_interrupt(self : Runtime) -> Unit {
+  quickjs_runtime_clear_interrupt(self)
+}
+
+///|
+/// Runs `f` with a fresh runtime and always destroys it afterwards.
+///
+/// This is the safest way to own a runtime because `defer` releases it even
+/// when the callback exits early.
+pub fn[T] Runtime::scope(f : (Runtime) -> T) -> T {
+  let runtime = Runtime::new()
+  defer runtime.destroy()
+  f(runtime)
+}
+
+///|
+/// Runs `f` with a fresh context and always destroys it afterwards.
+///
+/// Values created inside `f` should still be destroyed by the caller, or use
+/// `Context::with_eval()` for a single evaluated value.
+pub fn[T] Runtime::with_context(self : Runtime, f : (Context) -> T) -> T {
+  let context = self.new_context()
+  defer context.destroy()
+  f(context)
+}
+
+///|
 /// Destroys the runtime and releases its native resources.
 ///
 /// Destroy every context and value created from the runtime before calling

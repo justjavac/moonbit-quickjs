@@ -21,7 +21,13 @@ typedef struct moonbit_quickjs_host_callback moonbit_quickjs_host_callback_t;
 
 typedef struct {
   uint32_t magic;
+  int32_t flag;
+} moonbit_quickjs_interrupt_flag_t;
+
+typedef struct {
+  uint32_t magic;
   JSRuntime *runtime;
+  moonbit_quickjs_interrupt_flag_t *interrupt_flag;
 } moonbit_quickjs_runtime_t;
 
 typedef struct {

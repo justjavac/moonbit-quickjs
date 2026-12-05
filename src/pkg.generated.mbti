@@ -44,21 +44,31 @@ pub fn Context::to_float64(Self, Value) -> Double
 pub fn Context::to_int32(Self, Value) -> Int32
 pub fn Context::to_string_lossy(Self, Value) -> String
 pub fn Context::undefined(Self) -> Value
+pub fn[T] Context::with_eval(Self, String, (Value) -> T, filename? : String, flags? : Int32) -> T
+
+#external
+pub type InterruptFlag
+pub fn InterruptFlag::new() -> Self
+pub fn InterruptFlag::set(Self, Bool) -> Unit
 
 #external
 pub type Runtime
+pub fn Runtime::clear_interrupt(Self) -> Unit
 pub fn Runtime::destroy(Self) -> Unit
 pub fn Runtime::execute_pending_job(Self) -> Int32
 pub fn Runtime::is_job_pending(Self) -> Bool
 pub fn Runtime::new() -> Self
 pub fn Runtime::new_context(Self) -> Context
 pub fn Runtime::run_gc(Self) -> Unit
+pub fn[T] Runtime::scope((Self) -> T) -> T
 pub fn Runtime::set_can_block(Self, Bool) -> Unit
 pub fn Runtime::set_gc_threshold(Self, UInt64) -> Unit
 pub fn Runtime::set_info(Self, String) -> Unit
+pub fn Runtime::set_interrupt(Self, InterruptFlag) -> Unit
 pub fn Runtime::set_max_stack_size(Self, UInt64) -> Unit
 pub fn Runtime::set_memory_limit(Self, UInt64) -> Unit
 pub fn Runtime::update_stack_top(Self) -> Unit
+pub fn[T] Runtime::with_context(Self, (Context) -> T) -> T
 
 #external
 pub type Value

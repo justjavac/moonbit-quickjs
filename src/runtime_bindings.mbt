@@ -3,6 +3,31 @@
 extern "C" fn quickjs_runtime_new() -> Runtime = "moonbit_quickjs_runtime_new"
 
 ///|
+/// Allocates a refcounted interrupt flag owned by MoonBit.
+extern "C" fn quickjs_interrupt_flag_new() -> InterruptFlag = "moonbit_quickjs_interrupt_flag_new"
+
+///|
+/// Sets or clears the interrupt flag.
+#borrow(flag)
+extern "C" fn quickjs_interrupt_flag_set(
+  flag : InterruptFlag,
+  value : Bool,
+) -> Unit = "moonbit_quickjs_interrupt_flag_set"
+
+///|
+/// Installs a QuickJS interrupt handler backed by the given flag.
+#borrow(runtime, flag)
+extern "C" fn quickjs_runtime_set_interrupt(
+  runtime : Runtime,
+  flag : InterruptFlag,
+) -> Unit = "moonbit_quickjs_runtime_set_interrupt"
+
+///|
+/// Removes the QuickJS interrupt handler from the runtime.
+#borrow(runtime)
+extern "C" fn quickjs_runtime_clear_interrupt(runtime : Runtime) -> Unit = "moonbit_quickjs_runtime_clear_interrupt"
+
+///|
 /// Releases the native runtime handle immediately.
 #borrow(runtime)
 extern "C" fn quickjs_runtime_destroy(runtime : Runtime) -> Unit = "moonbit_quickjs_runtime_destroy"
