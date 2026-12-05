@@ -244,19 +244,25 @@ Useful commands while working on the package:
 ```text
 moon check --target native
 moon test --target native -v
-moon coverage analyze -p justjavac/quickjs -- -f summary
-moon coverage analyze -p justjavac/quickjs -- -f cobertura -o coverage-windows.xml
+moon coverage analyze -p justjavac/quickjs/core -- -f summary
+moon coverage analyze -p justjavac/quickjs/core -- -f cobertura -o coverage-windows.xml
 moon -C examples check --target native
 python scripts/vendor_quickjs.py --check --source target/quickjs-src
 ```
 
+The module is split into three internal packages: `src` is the facade that
+re-exports the public API, `src/core` holds the MoonBit types and methods, and
+`src/native` holds the vendored C engine and stubs. Users still import
+`justjavac/quickjs` and call `@quickjs.*`; the split only changes where the
+implementation lives.
+
 ## Vendored QuickJS C Sources
 
-`src/` contains the QuickJS engine sources from
-[bellard/quickjs](https://github.com/bellard/quickjs.git), version `2025-09-13`
-(commit `d7ae12ae71dfd6ab2997527d295014a8996fa0f9`). They are listed in
-`src/moon.pkg` under `native-stub`, so `moon` compiles and links them together
-with `stub.c` for every native build.
+`src/native/` contains the QuickJS engine sources from
+[bellard/quickjs](https://github.com/bellard/quickjs.git), version `2026-06-04`
+(commit `3d5e064e9dd67c70f7962836505a7fa067bf0a4e`). They are listed in
+`src/native/moon.pkg` under `native-stub`, so `moon` compiles and links them
+together with the `stub_*.c` files for every native build.
 
 The sources carry the MSVC compatibility patches that the previous CMake-based
 static library build applied at configure time. They are now part of the
@@ -270,14 +276,14 @@ checked-in source, so no build-time flags or Node.js `prebuild` hook are needed:
 - `quickjs.c` — disables computed-goto dispatch and Atomics on Windows, replaces
   division-by-zero constants with `INFINITY`, removes the `(JSValue)` casts that
   MSVC rejects, and widens the 3-bit closure bitfield to `uint8_t`
-- `src/quickjs.h` is the exported header with `return v;` instead of
+- `src/native/quickjs.h` is the exported header with `return v;` instead of
   `return (JSValue)v;`
 
 To refresh the vendored sources from an upstream checkout:
 
 ```text
 git clone https://github.com/bellard/quickjs.git target/quickjs-src
-git -C target/quickjs-src checkout d7ae12ae71dfd6ab2997527d295014a8996fa0f9
+git -C target/quickjs-src checkout 3d5e064e9dd67c70f7962836505a7fa067bf0a4e
 python scripts/vendor_quickjs.py --source target/quickjs-src
 moon test --target native
 ```
@@ -293,7 +299,7 @@ More script-specific notes live in [scripts/README.mbt.md](./scripts/README.mbt.
 ## License
 
 The MoonBit bindings are licensed under the MIT License; see
-[LICENSE](./LICENSE). The vendored QuickJS engine sources under `src/` are
-licensed under their own MIT license, reproduced in
-[src/LICENSE-quickjs](./src/LICENSE-quickjs). The upstream copyright notice is
+[LICENSE](./LICENSE). The vendored QuickJS engine sources under `src/native/`
+are licensed under their own MIT license, reproduced in
+[src/native/LICENSE-quickjs](./src/native/LICENSE-quickjs). The upstream copyright notice is
 shipped with the sources and is included in published packages.

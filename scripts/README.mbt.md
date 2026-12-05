@@ -4,27 +4,28 @@ Maintenance scripts for this repository.
 
 ## vendor_quickjs.py
 
-Regenerates the vendored QuickJS C sources under `src/` from an upstream
+Regenerates the vendored QuickJS C sources under `src/native/` from an upstream
 QuickJS checkout. The package compiles these sources as `native-stub` files, so
 this script replaces the old workflow that downloaded prebuilt `quickjs.lib` /
 `libquickjs.a` artifacts from GitHub Actions.
 
 What it writes:
 
-- `src/{quickjs,cutils,dtoa,libregexp,libunicode}.c` (patched, with
+- `src/native/{quickjs,cutils,dtoa,libregexp,libunicode}.c` (patched, with
   `#include "quickjs_build.h"` injected)
 - the private headers they include (`cutils.h`, `libunicode-table.h`,
   `quickjs-opcode.h`, ...)
-- `src/quickjs_build.h`, `src/compat/msvc_compat.h`, `src/compat/sys/time.h`
+- `src/native/quickjs_build.h`, `src/native/compat/msvc_compat.h`,
+  `src/native/compat/sys/time.h`
 
-It deliberately does **not** overwrite `src/quickjs.h` — that is the exported
+It deliberately does **not** overwrite `src/native/quickjs.h` — that is the exported
 header, already carrying its MSVC fix. The script verifies the fix is present.
 
 Usage:
 
 ```text
 git clone https://github.com/bellard/quickjs.git target/quickjs-src
-git -C target/quickjs-src checkout d7ae12ae71dfd6ab2997527d295014a8996fa0f9
+git -C target/quickjs-src checkout 3d5e064e9dd67c70f7962836505a7fa067bf0a4e
 python scripts/vendor_quickjs.py --source target/quickjs-src
 python scripts/vendor_quickjs.py --check --source target/quickjs-src
 moon test --target native

@@ -1,28 +1,5 @@
 import {
-  "moonbit-community/ffi",
-  "moonbitlang/x/encoding",
+  "justjavac/quickjs/core",
 }
 
 supported_targets = "+native"
-
-// QuickJS is compiled from the vendored C sources in this package instead of
-// being linked from a prebuilt quickjs.lib / libquickjs.a. Every stub is
-// compiled by moon's native backend and linked into the final executable.
-// See scripts/vendor_quickjs.py for how these sources are produced.
-
-options(
-  "native-stub": [
-    "stub_internal.c",
-    "stub_runtime.c",
-    "stub_context.c",
-    "stub_value.c",
-    "stub_host_callback.c",
-    "stub_module_loader.c",
-    "stub_fs_module.c",
-    "quickjs.c",
-    "cutils.c",
-    "dtoa.c",
-    "libregexp.c",
-    "libunicode.c",
-  ],
-)

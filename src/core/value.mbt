@@ -112,7 +112,7 @@ pub fn Value::get_property(
 /// # Example
 /// ```mbt check
 /// test {
-///   let runtime = @quickjs.Runtime::new()
+///   let runtime = @core.Runtime::new()
 ///   defer runtime.destroy()
 ///   let context = runtime.new_context()
 ///   defer context.destroy()
@@ -170,7 +170,7 @@ pub fn Value::get_index(
 /// # Example
 /// ```mbt check
 /// test {
-///   let runtime = @quickjs.Runtime::new()
+///   let runtime = @core.Runtime::new()
 ///   defer runtime.destroy()
 ///   let context = runtime.new_context()
 ///   defer context.destroy()
