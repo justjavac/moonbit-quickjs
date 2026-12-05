@@ -77,6 +77,18 @@ jobs:
         shell: bash
         run: moon update
 
+      - name: Check formatting
+        shell: bash
+        run: moon fmt --check
+
+      - name: Type check with warnings denied
+        shell: bash
+        run: moon check --target native --deny-warn
+
+      - name: Package sanity
+        shell: bash
+        run: moon package --list
+
       - name: Run package tests on Unix
         if: runner.os != 'Windows'
         shell: bash
@@ -96,6 +108,7 @@ jobs:
           moon -C examples run json_bridge
           moon -C examples run error_handling
           moon -C examples run pending_jobs
+          moon -C examples run host_callback
 
       - name: Generate Cobertura coverage on Unix
         if: runner.os != 'Windows'
