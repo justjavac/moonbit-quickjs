@@ -9,6 +9,7 @@ moon -C examples run basic_eval
 moon -C examples run json_bridge
 moon -C examples run error_handling
 moon -C examples run pending_jobs
+moon -C examples run host_callback
 ```
 
 ## `basic_eval`
@@ -28,3 +29,8 @@ Shows how to detect evaluation failures and read the pending exception message.
 
 Shows how to schedule a Promise callback and drive the QuickJS job queue from
 MoonBit.
+
+## `host_callback`
+
+Defines a nested JavaScript global backed by a MoonBit closure and returns a
+JSON object to the script.

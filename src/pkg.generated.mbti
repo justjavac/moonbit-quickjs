@@ -23,6 +23,7 @@ pub let eval_type_module : Int32
 // Types and methods
 #external
 pub type Context
+pub fn Context::define_host_function(Self, String, (String, String) -> String) -> Bool
 pub fn Context::destroy(Self) -> Unit
 pub fn Context::eval(Self, String, filename? : String, flags? : Int32) -> Value
 pub fn Context::exception_message(Self) -> String

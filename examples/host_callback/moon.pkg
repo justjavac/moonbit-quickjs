@@ -1,0 +1,7 @@
+import {
+  "justjavac/quickjs",
+}
+
+supported_targets = "+native"
+
+pkgtype(kind: "executable")

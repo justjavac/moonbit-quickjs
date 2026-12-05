@@ -63,6 +63,59 @@ pub fn Context::eval(
 }
 
 ///|
+/// Defines a JavaScript global function whose implementation runs in MoonBit.
+///
+/// `name` may contain dots to create a nested path such as `Fus.hostCall`.
+/// Intermediate objects are created when they are missing. Installing the
+/// same name again replaces the previous callback.
+///
+/// The callback receives the registered function name and a JSON array string
+/// containing all JavaScript arguments. It must return UTF-8 JSON text, which
+/// QuickJS parses into the JavaScript value returned to the script. Returning
+/// malformed JSON surfaces as a normal QuickJS exception at the call site.
+///
+/// Returns `true` when the function was installed and `false` when QuickJS
+/// could not allocate or attach it. On failure the context exception state may
+/// contain a more detailed message.
+///
+/// # Example
+/// ```mbt check
+/// test {
+///   let runtime = @quickjs.Runtime::new()
+///   defer runtime.destroy()
+///   let context = runtime.new_context()
+///   defer context.destroy()
+///
+///   let installed = context.define_host_function("hostCall", fn(name, args) {
+///     ignore(name)
+///     ignore(args)
+///     "{\"count\":1}"
+///   })
+///   assert_true(installed)
+///
+///   let value = context.eval("hostCall().count")
+///   defer value.destroy()
+///   inspect(value.to_int32(context), content="1")
+/// }
+/// ```
+pub fn Context::define_host_function(
+  self : Context,
+  name : String,
+  callback : (String, String) -> String,
+) -> Bool {
+  let adapted : (Bytes, Bytes) -> Bytes = fn(name, args) {
+    @ffi.to_cstr(callback(@ffi.from_cstr(name), @ffi.from_cstr(args)))
+  }
+  quickjs_context_define_host_function(
+    self,
+    @ffi.to_cstr(name),
+    fn(callback, name, args) { callback(name, args) },
+    adapted,
+  ) ==
+  0
+}
+
+///|
 /// Returns the context global object.
 ///
 /// Use this when you want to install host data or functions onto the global
