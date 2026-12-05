@@ -3,7 +3,8 @@ supported_targets = "+native"
 // The vendored QuickJS engine and every C stub live in this package. Keeping
 // them together avoids cross-package header paths while letting the MoonBit
 // API package stay free of build details.
-// See scripts/vendor_quickjs.py for how the vendored sources are produced.
+// See scripts/vendor_quickjs.py or scripts/vendor_quickjs.mbtx for how the
+// vendored sources are produced.
 
 options(
   "native-stub": [

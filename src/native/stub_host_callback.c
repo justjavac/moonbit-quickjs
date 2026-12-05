@@ -200,7 +200,8 @@ MOONBIT_FFI_EXPORT int32_t moonbit_quickjs_context_define_host_function(
   }
 
   for (index = 0; index < context->host_callback_count; index++) {
-    if (strcmp(context->host_callbacks[index].name, name) == 0) {
+    const char *registered = context->host_callbacks[index].name;
+    if (registered != NULL && strcmp(registered, name) == 0) {
       magic = index;
       break;
     }
@@ -229,22 +230,19 @@ MOONBIT_FFI_EXPORT int32_t moonbit_quickjs_context_define_host_function(
     memset(entry, 0, sizeof(*entry));
   } else {
     entry = &context->host_callbacks[magic];
-    moonbit_quickjs_host_callback_release(entry);
   }
 
+  /* Keep the previous entry alive until the replacement is fully installed.
+   * Releasing it early would leave a zeroed slot that later registrations
+   * could dereference when this function fails. */
   name_copy = moonbit_quickjs_copy_cstring(name);
   if (name_copy == NULL) {
     JS_ThrowOutOfMemory(ctx);
     if (is_new) {
       context->host_callback_count--;
     }
-    moonbit_quickjs_host_callback_release(entry);
     return -1;
   }
-  moonbit_incref(handler);
-  entry->name = name_copy;
-  entry->dispatch = dispatch;
-  entry->handler = handler;
 
   func = JS_NewCFunctionMagic(
     ctx,
@@ -255,20 +253,28 @@ MOONBIT_FFI_EXPORT int32_t moonbit_quickjs_context_define_host_function(
     magic
   );
   if (JS_IsException(func)) {
+    free(name_copy);
     if (is_new) {
       context->host_callback_count--;
     }
-    moonbit_quickjs_host_callback_release(entry);
     return -1;
   }
   status = moonbit_quickjs_set_global_path(ctx, name, func);
   JS_FreeValue(ctx, func);
   if (JS_IsException(status)) {
+    free(name_copy);
     if (is_new) {
       context->host_callback_count--;
     }
-    moonbit_quickjs_host_callback_release(entry);
     return -1;
   }
+
+  if (!is_new) {
+    moonbit_quickjs_host_callback_release(entry);
+  }
+  moonbit_incref(handler);
+  entry->name = name_copy;
+  entry->dispatch = dispatch;
+  entry->handler = handler;
   return 0;
 }

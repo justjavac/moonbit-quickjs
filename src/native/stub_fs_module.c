@@ -64,6 +64,7 @@ static char *moonbit_quickjs_collapse_path(JSContext *ctx, const char *raw) {
   int has_leading_slash = 0;
   char drive_prefix[3] = { 0, 0, 0 };
   const char *p = raw;
+  char *out;
 
   if (buf == NULL) {
     return NULL;
@@ -108,24 +109,51 @@ static char *moonbit_quickjs_collapse_path(JSContext *ctx, const char *raw) {
         free(parts[--part_count]);
       } else if (!has_leading_slash) {
         if (part_count == part_cap) {
+          char **grown = realloc(parts, part_cap * 2 * sizeof(char *));
+          if (grown == NULL) {
+            goto oom;
+          }
+          parts = grown;
           part_cap *= 2;
-          parts = realloc(parts, part_cap * sizeof(char *));
         }
-        parts[part_count++] = moonbit_quickjs_strdup("..");
+        parts[part_count] = moonbit_quickjs_strdup("..");
+        if (parts[part_count] == NULL) {
+          goto oom;
+        }
+        part_count++;
       }
       continue;
     }
     if (part_count == part_cap) {
+      char **grown = realloc(parts, part_cap * 2 * sizeof(char *));
+      if (grown == NULL) {
+        goto oom;
+      }
+      parts = grown;
       part_cap *= 2;
-      parts = realloc(parts, part_cap * sizeof(char *));
     }
     char *seg = malloc(seg_len + 1);
+    if (seg == NULL) {
+      goto oom;
+    }
     memcpy(seg, start, seg_len);
     seg[seg_len] = '\0';
     parts[part_count++] = seg;
   }
 
-  char *out = buf;
+  goto assembled;
+
+oom:
+  for (size_t i = 0; i < part_count; i++) {
+    free(parts[i]);
+  }
+  free(parts);
+  js_free(ctx, buf);
+  JS_ThrowOutOfMemory(ctx);
+  return NULL;
+
+assembled:
+  out = buf;
   if (drive_prefix[0] != '\0') {
     *out++ = drive_prefix[0];
     *out++ = drive_prefix[1];
