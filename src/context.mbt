@@ -3,6 +3,7 @@
 ///
 /// Most code should prefer `Runtime::new_context()`, which reads more
 /// naturally at the call site while producing the same result.
+#deprecated("Use Runtime::new_context() instead", skip_current_package=true)
 pub fn Context::new(runtime : Runtime) -> Context {
   quickjs_context_new(runtime)
 }
@@ -463,6 +464,7 @@ pub fn Context::json_stringify(self : Context, value : Value) -> Value {
 /// This applies QuickJS numeric coercion rules before returning the MoonBit
 /// `Int`. Use this when host code wants the converted number immediately
 /// without calling the equivalent helper on `Value`.
+#deprecated("Use Value::to_int32(context) instead", skip_current_package=true)
 pub fn Context::to_int32(self : Context, value : Value) -> Int32 {
   quickjs_value_to_int32(self, value)
 }
@@ -473,6 +475,7 @@ pub fn Context::to_int32(self : Context, value : Value) -> Int32 {
 /// This applies QuickJS numeric coercion rules before returning the MoonBit
 /// `Double`. It is the direct context-based equivalent of
 /// `Value::to_float64(context)`.
+#deprecated("Use Value::to_float64(context) instead", skip_current_package=true)
 pub fn Context::to_float64(self : Context, value : Value) -> Double {
   quickjs_value_to_float64(self, value)
 }
@@ -483,6 +486,7 @@ pub fn Context::to_float64(self : Context, value : Value) -> Double {
 /// This applies JavaScript truthiness rules through QuickJS, so numbers,
 /// strings, objects, `null`, and `undefined` behave the same way they would in
 /// script code.
+#deprecated("Use Value::to_bool(context) instead", skip_current_package=true)
 pub fn Context::to_bool(self : Context, value : Value) -> Bool {
   quickjs_value_to_bool(self, value)
 }
@@ -493,8 +497,7 @@ pub fn Context::to_bool(self : Context, value : Value) -> Bool {
 /// This is a lossy host-facing conversion that always returns a MoonBit
 /// `String`. It is especially useful for diagnostics, test assertions, and
 /// user-facing logging of JavaScript results.
+#deprecated("Use Value::to_string_lossy(context) instead", skip_current_package=true)
 pub fn Context::to_string_lossy(self : Context, value : Value) -> String {
-  let length = Ref(0)
-  let bytes = quickjs_value_to_bytes_exact(self, value, length)
-  decode_utf8(bytes[0:length.val])
+  value.to_string_lossy(self)
 }

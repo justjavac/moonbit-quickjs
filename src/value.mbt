@@ -282,7 +282,7 @@ pub fn Value::try_set_index(
 /// This delegates to `Context::to_int32()` and therefore follows the same
 /// QuickJS coercion rules used during script execution.
 pub fn Value::to_int32(self : Value, context : Context) -> Int32 {
-  context.to_int32(self)
+  quickjs_value_to_int32(context, self)
 }
 
 ///|
@@ -291,7 +291,7 @@ pub fn Value::to_int32(self : Value, context : Context) -> Int32 {
 /// This is convenient when chaining property access and numeric conversion from
 /// the value handle itself.
 pub fn Value::to_float64(self : Value, context : Context) -> Double {
-  context.to_float64(self)
+  quickjs_value_to_float64(context, self)
 }
 
 ///|
@@ -300,7 +300,7 @@ pub fn Value::to_float64(self : Value, context : Context) -> Double {
 /// The result follows normal JavaScript truthiness semantics through the owning
 /// context.
 pub fn Value::to_bool(self : Value, context : Context) -> Bool {
-  context.to_bool(self)
+  quickjs_value_to_bool(context, self)
 }
 
 ///|
@@ -309,5 +309,7 @@ pub fn Value::to_bool(self : Value, context : Context) -> Bool {
 /// Use this for host-facing logging and assertions when you want JavaScript
 /// string coercion applied automatically.
 pub fn Value::to_string_lossy(self : Value, context : Context) -> String {
-  context.to_string_lossy(self)
+  let length = Ref(0)
+  let bytes = quickjs_value_to_bytes_exact(context, self, length)
+  decode_utf8(bytes[0:length.val])
 }

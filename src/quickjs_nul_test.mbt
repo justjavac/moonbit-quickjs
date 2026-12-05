@@ -7,11 +7,11 @@ test "evaluated source and created strings preserve embedded NUL" {
 
   let literal = context.eval("'a\u{0000}b'")
   defer literal.destroy()
-  inspect(context.to_string_lossy(literal).length(), content="3")
+  inspect(literal.to_string_lossy(context).length(), content="3")
 
   let created = context.new_string("a\u{0000}b")
   defer created.destroy()
-  inspect(context.to_string_lossy(created).length(), content="3")
+  inspect(created.to_string_lossy(context).length(), content="3")
   match context.try_to_string(created) {
     Ok(text) => inspect(text.length(), content="3")
     Err(error) => abort(error.message())
@@ -29,7 +29,7 @@ test "JSON and property names preserve embedded NUL" {
   defer parsed.destroy()
   let read_back = parsed.get_property(context, "a\u{0000}b")
   defer read_back.destroy()
-  inspect(context.to_string_lossy(read_back).length(), content="3")
+  inspect(read_back.to_string_lossy(context).length(), content="3")
 
   let object = context.new_object()
   defer object.destroy()
@@ -41,5 +41,5 @@ test "JSON and property names preserve embedded NUL" {
   }
   let found = object.get_property(context, "a\u{0000}b")
   defer found.destroy()
-  inspect(context.to_string_lossy(found), content="payload")
+  inspect(found.to_string_lossy(context), content="payload")
 }

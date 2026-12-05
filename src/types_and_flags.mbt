@@ -46,7 +46,7 @@ pub type InterruptFlag
 /// ```mbt check
 /// test {
 ///   let runtime = @quickjs.Runtime::new()
-///   let context = @quickjs.Context::new(runtime)
+///   let context = runtime.new_context()
 ///   let value = context.eval("'moon' + 'bit'")
 ///   inspect(value.to_string_lossy(context), content="moonbit")
 ///   value.destroy()

@@ -2,7 +2,7 @@ name = "justjavac/quickjs"
 
 version = "0.2.1"
 
-readme = "README.mbt.md"
+readme = "src/README.mbt.md"
 
 import {
   "moonbit-community/ffi@0.1.14",

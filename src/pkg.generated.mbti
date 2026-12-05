@@ -32,6 +32,7 @@ pub fn Context::exception_message(Self) -> String
 pub fn Context::get_exception(Self) -> Value
 pub fn Context::global_object(Self) -> Value
 pub fn Context::json_stringify(Self, Value) -> Value
+#deprecated
 pub fn Context::new(Runtime) -> Self
 pub fn Context::new_array(Self) -> Value
 pub fn Context::new_bool(Self, Bool) -> Value
@@ -43,9 +44,13 @@ pub fn Context::new_string(Self, String) -> Value
 pub fn Context::null(Self) -> Value
 pub fn Context::parse_json(Self, String, filename? : String) -> Value
 pub fn Context::parse_json_checked(Self, String, filename? : String) -> Result[Value, QuickJsError]
+#deprecated
 pub fn Context::to_bool(Self, Value) -> Bool
+#deprecated
 pub fn Context::to_float64(Self, Value) -> Double
+#deprecated
 pub fn Context::to_int32(Self, Value) -> Int32
+#deprecated
 pub fn Context::to_string_lossy(Self, Value) -> String
 pub fn Context::try_to_string(Self, Value) -> Result[String, QuickJsError]
 pub fn Context::undefined(Self) -> Value

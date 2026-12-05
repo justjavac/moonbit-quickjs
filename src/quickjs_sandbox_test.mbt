@@ -18,7 +18,7 @@ test "raw contexts only expose selected intrinsics" {
   if missing.is_exception() {
     abort(context.exception_message())
   }
-  inspect(context.to_string_lossy(missing), content="undefined")
+  inspect(missing.to_string_lossy(context), content="undefined")
 
   let arithmetic = context.eval("40 + 2")
   defer arithmetic.destroy()
@@ -27,7 +27,7 @@ test "raw contexts only expose selected intrinsics" {
   assert_true(context.add_intrinsic("json"))
   let added = context.eval("typeof JSON")
   defer added.destroy()
-  inspect(context.to_string_lossy(added), content="object")
+  inspect(added.to_string_lossy(context), content="object")
 
   assert_true(!context.add_intrinsic("not_an_intrinsic"))
 }

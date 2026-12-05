@@ -17,7 +17,10 @@ files, no Node.js prebuild script, and nothing to install before `moon add`.
 - Native-only MoonBit package built on top of a small FFI surface
 - QuickJS compiled from vendored C sources as `native-stub` files on Windows,
   Linux, and macOS
-- Explicit lifecycle management for runtimes, contexts, and values
+- Explicit lifecycle management plus `Runtime::scope()` / `with_context()` helpers
+- Checked evaluation, conversion, and property APIs with `QuickJsError`
+- Interrupt flags, intrinsic allowlists, and a MoonBit-backed ES module loader
+- Length-aware string boundaries that preserve embedded NUL bytes
 - Routines for evaluation, JSON parsing, property access, and Promise jobs
 - Host callbacks exposed as JavaScript globals with JSON argument and result bridging
 
@@ -156,6 +159,55 @@ while runtime.is_job_pending() {
 }
 ```
 
+## Checked errors and scoped lifetimes
+
+`eval_checked()`, `parse_json_checked()`, `try_to_int32()`, `try_to_float64()`,
+`try_to_bool()`, `try_set_property()`, and `try_set_index()` return `Result`
+values carrying a `QuickJsError` instead of sentinel numbers. Scope helpers
+release handles even when a callback exits early:
+
+```moonbit
+let answer = runtime.with_context(context =>
+  context.with_eval("6 * 7", value => value.to_int32(context))
+)
+```
+
+`Runtime::scope()` does the same for a fresh runtime.
+
+## Interrupts and sandboxing
+
+An `InterruptFlag` attached with `Runtime::set_interrupt()` stops long-running
+scripts, including tight `while (true) {}` loops. Clearing the flag makes the
+runtime reusable. For untrusted plugins, build a context from an explicit
+intrinsic allowlist:
+
+```moonbit
+let context = runtime.new_context_with_intrinsics(["base", "eval"])
+// JSON and other intrinsics are absent until explicitly added.
+```
+
+Available intrinsics are `base`, `date`, `eval`, `string_normalize`,
+`regexp_compiler`, `regexp`, `json`, `proxy`, `map_set`, `typed_arrays`,
+`promise`, and `weak_ref`.
+
+## Module loader
+
+`Runtime::set_module_loader()` installs a MoonBit callback that receives a
+module specifier and returns source text, or `None` when the module is missing:
+
+```moonbit
+runtime.set_module_loader(name => {
+  if name == "answer" { Some("export const answer = 42;") } else { None }
+})
+let value = context.eval_checked(
+  "import { answer } from 'answer'; answer",
+  options=EvalOptions::for_module(),
+)
+```
+
+ES module evaluation returns a promise; drive `runtime.execute_pending_job()`
+until `runtime.is_job_pending()` is false before reading results.
+
 ## Examples
 
 Runnable examples live under [`examples/`](./examples):
@@ -165,6 +217,7 @@ moon -C examples run basic_eval
 moon -C examples run json_bridge
 moon -C examples run error_handling
 moon -C examples run pending_jobs
+moon -C examples run host_callback
 ```
 
 ## Development

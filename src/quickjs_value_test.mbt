@@ -12,25 +12,25 @@ test "constructors conversions and property access" {
   let number = context.new_int32(42)
   defer number.destroy()
   assert_true(number.is_number())
-  inspect(context.to_int32(number), content="42")
+  inspect(number.to_int32(context), content="42")
   inspect(number.to_int32(context), content="42")
 
   let float_value = context.new_float64(3.5)
   defer float_value.destroy()
   assert_true(float_value.is_number())
-  inspect(context.to_float64(float_value), content="3.5")
+  inspect(float_value.to_float64(context), content="3.5")
   inspect(float_value.to_float64(context), content="3.5")
 
   let bool_value = context.new_bool(true)
   defer bool_value.destroy()
   assert_true(bool_value.is_bool())
-  inspect(context.to_bool(bool_value), content="true")
+  inspect(bool_value.to_bool(context), content="true")
   inspect(bool_value.to_bool(context), content="true")
 
   let string_value = context.new_string("moonbit")
   defer string_value.destroy()
   assert_true(string_value.is_string())
-  inspect(context.to_string_lossy(string_value), content="moonbit")
+  inspect(string_value.to_string_lossy(context), content="moonbit")
   inspect(string_value.to_string_lossy(context), content="moonbit")
 
   guard_property_status(
