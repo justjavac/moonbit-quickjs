@@ -73,11 +73,12 @@ MOONBIT_FFI_EXPORT int32_t moonbit_quickjs_context_destroy(
 MOONBIT_FFI_EXPORT moonbit_quickjs_value_t *moonbit_quickjs_context_eval(
   moonbit_quickjs_context_t *context,
   const char *code,
+  int32_t code_len,
   const char *filename,
   int32_t flags
 ) {
   JSContext *ctx = moonbit_quickjs_require_context(context);
-  JSValue value = JS_Eval(ctx, code, strlen(code), filename, flags);
+  JSValue value = JS_Eval(ctx, code, (size_t)code_len, filename, flags);
   return moonbit_quickjs_make_value(value, context->runtime_owner);
 }
 
@@ -128,10 +129,12 @@ MOONBIT_FFI_EXPORT moonbit_quickjs_value_t *moonbit_quickjs_context_new_array(
 
 MOONBIT_FFI_EXPORT moonbit_quickjs_value_t *moonbit_quickjs_context_new_string(
   moonbit_quickjs_context_t *context,
-  const char *text
+  const char *text,
+  int32_t text_len
 ) {
   JSContext *ctx = moonbit_quickjs_require_context(context);
-  return moonbit_quickjs_make_value(JS_NewString(ctx, text), context->runtime_owner);
+  JSValue value = JS_NewStringLen(ctx, text, (size_t)text_len);
+  return moonbit_quickjs_make_value(value, context->runtime_owner);
 }
 
 MOONBIT_FFI_EXPORT moonbit_quickjs_value_t *moonbit_quickjs_context_new_int32(
@@ -175,10 +178,11 @@ MOONBIT_FFI_EXPORT moonbit_quickjs_value_t *moonbit_quickjs_context_new_undefine
 MOONBIT_FFI_EXPORT moonbit_quickjs_value_t *moonbit_quickjs_context_parse_json(
   moonbit_quickjs_context_t *context,
   const char *text,
+  int32_t text_len,
   const char *filename
 ) {
   JSContext *ctx = moonbit_quickjs_require_context(context);
-  JSValue value = JS_ParseJSON(ctx, text, strlen(text), filename);
+  JSValue value = JS_ParseJSON(ctx, text, (size_t)text_len, filename);
   return moonbit_quickjs_make_value(value, context->runtime_owner);
 }
 

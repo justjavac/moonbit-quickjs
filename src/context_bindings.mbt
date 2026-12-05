@@ -14,6 +14,7 @@ extern "C" fn quickjs_context_destroy(context : Context) -> Unit = "moonbit_quic
 extern "C" fn quickjs_context_eval(
   context : Context,
   code : Bytes,
+  code_len : Int32,
   filename : Bytes,
   flags : Int32,
 ) -> Value = "moonbit_quickjs_context_eval"
@@ -24,6 +25,7 @@ extern "C" fn quickjs_context_eval(
 extern "C" fn quickjs_context_define_host_function(
   context : Context,
   name : Bytes,
+  name_len : Int32,
   dispatch : FuncRef[((Bytes, Bytes) -> Bytes, Bytes, Bytes) -> Bytes],
   callback : (Bytes, Bytes) -> Bytes,
 ) -> Int32 = "moonbit_quickjs_context_define_host_function"
@@ -64,6 +66,7 @@ extern "C" fn quickjs_context_new_array(context : Context) -> Value = "moonbit_q
 extern "C" fn quickjs_context_new_string(
   context : Context,
   text : Bytes,
+  text_len : Int32,
 ) -> Value = "moonbit_quickjs_context_new_string"
 
 ///|
@@ -106,6 +109,7 @@ extern "C" fn quickjs_context_new_undefined(context : Context) -> Value = "moonb
 extern "C" fn quickjs_context_parse_json(
   context : Context,
   text : Bytes,
+  text_len : Int32,
   filename : Bytes,
 ) -> Value = "moonbit_quickjs_context_parse_json"
 
@@ -163,9 +167,10 @@ extern "C" fn quickjs_value_to_float64(
 extern "C" fn quickjs_value_to_bool(context : Context, value : Value) -> Bool = "moonbit_quickjs_value_to_bool"
 
 ///|
-/// Converts a JavaScript value into a string using QuickJS coercion.
-#borrow(context, value)
-extern "C" fn quickjs_value_to_string_lossy(
+/// Converts a JavaScript value into exact UTF-8 bytes, including NULs.
+#borrow(context, value, out_len)
+extern "C" fn quickjs_value_to_bytes_exact(
   context : Context,
   value : Value,
-) -> Bytes = "moonbit_quickjs_value_to_string_lossy"
+  out_len : Ref[Int32],
+) -> Bytes = "moonbit_quickjs_value_to_bytes_exact"

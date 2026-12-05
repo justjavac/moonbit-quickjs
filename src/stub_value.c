@@ -41,14 +41,17 @@ moonbit_quickjs_value_t *moonbit_quickjs_make_value(
 MOONBIT_FFI_EXPORT moonbit_quickjs_value_t *moonbit_quickjs_value_get_property_str(
   moonbit_quickjs_context_t *context,
   moonbit_quickjs_value_t *target,
-  const char *name
+  const char *name,
+  int32_t name_len
 ) {
   JSContext *ctx = moonbit_quickjs_require_context(context);
-  JSValue property = JS_GetPropertyStr(
+  JSAtom atom = JS_NewAtomLen(ctx, name, (size_t)name_len);
+  JSValue property = JS_GetProperty(
     ctx,
     moonbit_quickjs_require_value(target),
-    name
+    atom
   );
+  JS_FreeAtom(ctx, atom);
   return moonbit_quickjs_make_value(property, context->runtime_owner);
 }
 
@@ -56,15 +59,19 @@ MOONBIT_FFI_EXPORT int32_t moonbit_quickjs_value_set_property_str(
   moonbit_quickjs_context_t *context,
   moonbit_quickjs_value_t *target,
   const char *name,
+  int32_t name_len,
   moonbit_quickjs_value_t *property
 ) {
   JSContext *ctx = moonbit_quickjs_require_context(context);
-  return JS_SetPropertyStr(
+  JSAtom atom = JS_NewAtomLen(ctx, name, (size_t)name_len);
+  int32_t status = JS_SetProperty(
     ctx,
     moonbit_quickjs_require_value(target),
-    name,
+    atom,
     JS_DupValue(ctx, moonbit_quickjs_require_value(property))
   );
+  JS_FreeAtom(ctx, atom);
+  return status;
 }
 
 MOONBIT_FFI_EXPORT moonbit_quickjs_value_t *moonbit_quickjs_value_get_property_uint32(
@@ -225,4 +232,35 @@ MOONBIT_FFI_EXPORT moonbit_bytes_t moonbit_quickjs_value_to_string_lossy(
 ) {
   JSContext *ctx = moonbit_quickjs_require_context(context);
   return moonbit_quickjs_value_to_bytes(ctx, moonbit_quickjs_require_value(value));
+}
+
+/* Returns the exact UTF-8 bytes of a JavaScript string, including embedded
+ * NULs. The length is written through `out_len`; the Bytes itself is a fresh
+ * MoonBit allocation owned by the caller. */
+MOONBIT_FFI_EXPORT moonbit_bytes_t moonbit_quickjs_value_to_bytes_exact(
+  moonbit_quickjs_context_t *context,
+  moonbit_quickjs_value_t *value,
+  int32_t *out_len
+) {
+  JSContext *ctx = moonbit_quickjs_require_context(context);
+  size_t len = 0;
+  const char *text = JS_ToCStringLen2(
+    ctx,
+    &len,
+    moonbit_quickjs_require_value(value),
+    0
+  );
+  moonbit_bytes_t bytes;
+
+  if (text == NULL || len > (size_t)INT32_MAX) {
+    *out_len = 0;
+    return moonbit_make_bytes_raw(0);
+  }
+  bytes = moonbit_make_bytes_raw((int32_t)len);
+  if (len != 0) {
+    memcpy(bytes, text, len);
+  }
+  JS_FreeCString(ctx, text);
+  *out_len = (int32_t)len;
+  return bytes;
 }

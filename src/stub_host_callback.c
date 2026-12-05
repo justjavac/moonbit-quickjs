@@ -160,6 +160,7 @@ static JSValue moonbit_quickjs_host_call(
 MOONBIT_FFI_EXPORT int32_t moonbit_quickjs_context_define_host_function(
   moonbit_quickjs_context_t *context,
   const char *name,
+  int32_t name_len,
   moonbit_quickjs_host_dispatch_fn dispatch,
   moonbit_quickjs_host_handler_t handler
 ) {
@@ -177,8 +178,12 @@ MOONBIT_FFI_EXPORT int32_t moonbit_quickjs_context_define_host_function(
     JS_ThrowTypeError(ctx, "invalid host callback");
     return -1;
   }
-  leaf = strrchr(name, '.');
-  leaf = leaf == NULL ? name : leaf + 1;
+  leaf = name;
+  for (int32_t index = 0; index < name_len; index++) {
+    if (name[index] == '.') {
+      leaf = name + index + 1;
+    }
+  }
   if (*leaf == '\0') {
     JS_ThrowTypeError(ctx, "invalid host callback name");
     return -1;

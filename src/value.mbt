@@ -92,7 +92,13 @@ pub fn Value::get_property(
   context : Context,
   name : String,
 ) -> Value {
-  quickjs_value_get_property_str(context, self, @ffi.to_cstr(name))
+  let name_bytes = @ffi.to_cstr(name)
+  quickjs_value_get_property_str(
+    context,
+    self,
+    name_bytes,
+    cstr_len(name_bytes),
+  )
 }
 
 ///|
@@ -129,7 +135,14 @@ pub fn Value::set_property(
   name : String,
   property : Value,
 ) -> Int32 {
-  quickjs_value_set_property_str(context, self, @ffi.to_cstr(name), property)
+  let name_bytes = @ffi.to_cstr(name)
+  quickjs_value_set_property_str(
+    context,
+    self,
+    name_bytes,
+    cstr_len(name_bytes),
+    property,
+  )
 }
 
 ///|

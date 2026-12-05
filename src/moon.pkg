@@ -1,5 +1,6 @@
 import {
   "moonbit-community/ffi",
+  "moonbitlang/x/encoding",
 }
 
 supported_targets = "+native"

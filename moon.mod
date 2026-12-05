@@ -6,6 +6,7 @@ readme = "README.mbt.md"
 
 import {
   "moonbit-community/ffi@0.1.14",
+  "moonbitlang/x@0.4.48",
 }
 
 repository = "https://github.com/justjavac/moonbit-quickjs"

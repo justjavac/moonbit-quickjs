@@ -59,7 +59,14 @@ pub fn Context::eval(
   filename~ : String = "<eval>",
   flags~ : Int32 = eval_type_global,
 ) -> Value {
-  quickjs_context_eval(self, @ffi.to_cstr(code), @ffi.to_cstr(filename), flags)
+  let code_bytes = @ffi.to_cstr(code)
+  quickjs_context_eval(
+    self,
+    code_bytes,
+    cstr_len(code_bytes),
+    @ffi.to_cstr(filename),
+    flags,
+  )
 }
 
 ///|
@@ -109,11 +116,12 @@ pub fn Context::try_to_string(
   self : Context,
   value : Value,
 ) -> Result[String, QuickJsError] {
-  let bytes = quickjs_value_to_string_lossy(self, value)
+  let length = Ref(0)
+  let bytes = quickjs_value_to_bytes_exact(self, value, length)
   if quickjs_context_has_exception(self) {
     Err(error_from_context(self))
   } else {
-    Ok(@ffi.from_cstr(bytes))
+    Ok(decode_utf8(bytes[0:length.val]))
   }
 }
 
@@ -178,9 +186,11 @@ pub fn Context::define_host_function(
   let adapted : (Bytes, Bytes) -> Bytes = fn(name, args) {
     @ffi.to_cstr(callback(@ffi.from_cstr(name), @ffi.from_cstr(args)))
   }
+  let name_bytes = @ffi.to_cstr(name)
   quickjs_context_define_host_function(
     self,
-    @ffi.to_cstr(name),
+    name_bytes,
+    cstr_len(name_bytes),
     fn(callback, name, args) { callback(name, args) },
     adapted,
   ) ==
@@ -281,7 +291,8 @@ pub fn Context::new_array(self : Context) -> Value {
 /// The returned handle owns a QuickJS string value and must be destroyed by
 /// the caller.
 pub fn Context::new_string(self : Context, text : String) -> Value {
-  quickjs_context_new_string(self, @ffi.to_cstr(text))
+  let text_bytes = @ffi.to_cstr(text)
+  quickjs_context_new_string(self, text_bytes, cstr_len(text_bytes))
 }
 
 ///|
@@ -363,7 +374,13 @@ pub fn Context::parse_json(
   text : String,
   filename~ : String = "<json>",
 ) -> Value {
-  quickjs_context_parse_json(self, @ffi.to_cstr(text), @ffi.to_cstr(filename))
+  let text_bytes = @ffi.to_cstr(text)
+  quickjs_context_parse_json(
+    self,
+    text_bytes,
+    cstr_len(text_bytes),
+    @ffi.to_cstr(filename),
+  )
 }
 
 ///|
@@ -438,5 +455,7 @@ pub fn Context::to_bool(self : Context, value : Value) -> Bool {
 /// `String`. It is especially useful for diagnostics, test assertions, and
 /// user-facing logging of JavaScript results.
 pub fn Context::to_string_lossy(self : Context, value : Value) -> String {
-  @ffi.from_cstr(quickjs_value_to_string_lossy(self, value))
+  let length = Ref(0)
+  let bytes = quickjs_value_to_bytes_exact(self, value, length)
+  decode_utf8(bytes[0:length.val])
 }
