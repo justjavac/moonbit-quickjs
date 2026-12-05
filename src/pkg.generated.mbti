@@ -18,6 +18,12 @@ pub let eval_type_indirect : Int32
 
 pub let eval_type_module : Int32
 
+pub let promise_state_fulfilled : Int32
+
+pub let promise_state_pending : Int32
+
+pub let promise_state_rejected : Int32
+
 // Errors
 
 // Types and methods
@@ -26,6 +32,7 @@ pub type Context
 pub fn Context::add_intrinsic(Self, String) -> Bool
 pub fn Context::define_host_function(Self, String, (String, String) -> String) -> Bool
 pub fn Context::destroy(Self) -> Unit
+pub fn Context::detach_array_buffer(Self, Value) -> Unit
 pub fn Context::eval(Self, String, filename? : String, flags? : Int32) -> Value
 pub fn Context::eval_checked(Self, String, options? : EvalOptions) -> Result[Value, QuickJsError]
 pub fn Context::exception_message(Self) -> String
@@ -44,6 +51,8 @@ pub fn Context::new_string(Self, String) -> Value
 pub fn Context::null(Self) -> Value
 pub fn Context::parse_json(Self, String, filename? : String) -> Value
 pub fn Context::parse_json_checked(Self, String, filename? : String) -> Result[Value, QuickJsError]
+pub fn Context::promise_result(Self, Value) -> Value
+pub fn Context::promise_state(Self, Value) -> Int32
 #deprecated
 pub fn Context::to_bool(Self, Value) -> Bool
 #deprecated
@@ -80,6 +89,8 @@ pub fn QuickJsError::new(String, status? : Int32) -> Self
 pub type Runtime
 pub fn Runtime::clear_interrupt(Self) -> Unit
 pub fn Runtime::destroy(Self) -> Unit
+pub fn Runtime::disable_module_loader(Self) -> Unit
+pub fn Runtime::enable_fs_module_loader(Self, base_dir? : String) -> Unit
 pub fn Runtime::execute_pending_job(Self) -> Int32
 pub fn Runtime::execute_pending_job_with_context(Self) -> (Int32, Context?)
 pub fn Runtime::is_job_pending(Self) -> Bool
@@ -101,6 +112,7 @@ pub fn[T] Runtime::with_context(Self, (Context) -> T) -> T
 #external
 pub type Value
 pub fn Value::destroy(Self) -> Unit
+pub fn Value::detach_array_buffer(Self, Context) -> Unit
 pub fn Value::dup(Self) -> Self
 pub fn Value::get_index(Self, Context, UInt32) -> Self
 pub fn Value::get_property(Self, Context, String) -> Self
@@ -111,6 +123,8 @@ pub fn Value::is_number(Self) -> Bool
 pub fn Value::is_object(Self) -> Bool
 pub fn Value::is_string(Self) -> Bool
 pub fn Value::is_undefined(Self) -> Bool
+pub fn Value::promise_result(Self, Context) -> Self
+pub fn Value::promise_state(Self, Context) -> Int32
 pub fn Value::set_index(Self, Context, UInt32, Self) -> Int32
 pub fn Value::set_property(Self, Context, String, Self) -> Int32
 pub fn Value::to_bool(Self, Context) -> Bool
