@@ -1,3 +1,3 @@
 # native
 
-内部构建包：随包携带 QuickJS C 引擎源码与 FFI 桩，通过 `native-stub` 直接编译链接；不提供 MoonBit API，仅供 core 使用。
+Internal build package that vendors the QuickJS C engine sources and FFI stubs, compiled and linked directly through `native-stub`; it exposes no MoonBit API and is used only by `core`.
