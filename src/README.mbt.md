@@ -1,42 +1,24 @@
 # quickjs
 
-MoonBit bindings for the QuickJS JavaScript engine. This package exposes three public handles:
+MoonBit bindings for the [QuickJS](https://bellard.org/quickjs/) JavaScript engine — run JavaScript from native MoonBit code.
 
-- `Runtime` for allocator state and pending jobs
-- `Context` for execution scope and exception state
-- `Value` for JavaScript values
+## 优点
 
-Destroy values before contexts, and destroy contexts before the runtime.
+- 开箱即用：QuickJS 以 C 源码随包发布，由 MoonBit native 后端直接编译，无需预编译库、Node.js 或额外安装步骤
+- 跨平台：支持 Windows、Linux 与 macOS，C 编译器与最终可执行文件保持一致
+- API 清晰：`Runtime`、`Context`、`Value` 三个句柄分别管理内存/任务队列、执行作用域与 JS 值，所有权明确
+- 安全可控：`Result` 错误 API、资源作用域辅助函数、中断标志、内置对象白名单与 ES 模块加载器
+- 功能完整：脚本求值、JSON 互操作、对象/数组属性访问、Promise 任务、宿主回调与 NUL 字节安全字符串
 
-## Quick Start
+## 使用
 
-```mbt check
-///|
-test {
-  let runtime = @quickjs.Runtime::new()
-  let context = runtime.new_context()
+安装：
 
-  let result = context.eval("1 + 2")
-  guard !result.is_exception() else {
-    let message = context.exception_message()
-    result.destroy()
-    fail(message)
-  }
-
-  inspect(result.to_int32(context), content="3")
-
-  result.destroy()
-  context.destroy()
-  runtime.destroy()
-}
+```bash
+moon add justjavac/quickjs
 ```
 
-## Host callbacks
-
-`define_host_function` installs a JavaScript global whose implementation runs
-in MoonBit. The callback receives the registered name and a JSON array string
-of all JavaScript arguments. Its return value must be JSON text, which QuickJS
-parses back into a value. Dotted names create nested globals.
+求值并处理错误：
 
 ```mbt check
 ///|
@@ -46,135 +28,30 @@ test {
   let context = runtime.new_context()
   defer context.destroy()
 
-  let installed = context.define_host_function("Fus.hostCall", fn(name, args) {
-    ignore(name)
-    "{\"args\":\{args}}"
-  })
-  assert_true(installed)
-
-  let result = context.eval("Fus.hostCall(1, 'moonbit').args[1]")
-  defer result.destroy()
-  inspect(result.to_string_lossy(context), content="moonbit")
-}
-```
-
-## Checked errors and scoped lifetimes
-
-The checked API returns `Result` instead of sentinel values, and scope helpers
-make the explicit `Value` lifetime automatic:
-
-```mbt check
-///|
-test {
-  let runtime = @quickjs.Runtime::new()
-  defer runtime.destroy()
-  let context = runtime.new_context()
-  defer context.destroy()
-
-  match context.eval_checked("41 + 1") {
+  match context.eval_checked("1 + 2") {
     Ok(value) => {
       defer value.destroy()
-      inspect(value.to_int32(context), content="42")
+      inspect(value.to_int32(context), content="3")
     }
     Err(error) => fail(error.message())
   }
+}
+```
 
-  let answer = context.with_eval("6 * 7", value => value.to_int32(context))
+作用域辅助函数会自动释放句柄：
+
+```mbt check
+///|
+test {
+  let runtime = @quickjs.Runtime::new()
+  defer runtime.destroy()
+  let answer = runtime.with_context(context =>
+    context.with_eval("6 * 7", value => value.to_int32(context))
+  )
   inspect(answer, content="42")
 }
 ```
 
-`Value::try_to_int32()`, `try_to_float64()`, `try_to_bool()`,
-`try_set_property()`, and `try_set_index()` return `Result[_, QuickJsError]`.
-`Runtime::scope()` and `Runtime::with_context()` provide the same pattern for
-runtimes and contexts.
+更多示例见 [`examples/`](https://github.com/justjavac/moonbit-quickjs/tree/main/examples)，完整说明见 [`README.md`](https://github.com/justjavac/moonbit-quickjs/blob/main/README.md)。
 
-## Interrupts and sandboxing
-
-Attach an `InterruptFlag` to stop an untrusted script that never returns, and
-build a context with only the intrinsics you allow:
-
-```mbt check
-///|
-test {
-  let runtime = @quickjs.Runtime::new()
-  defer runtime.destroy()
-  let flag = @quickjs.InterruptFlag::new()
-  runtime.set_interrupt(flag)
-
-  let context = runtime.new_context()
-  defer context.destroy()
-  assert_true(
-    context.define_host_function("trip", (_, _) => {
-      flag.set(true)
-      "true"
-    }),
-  )
-
-  let value = context.eval("trip(); while (true) {}")
-  defer value.destroy()
-  assert_true(value.is_exception())
-  ignore(context.exception_message())
-
-  flag.set(false)
-  runtime.clear_interrupt()
-  let restricted = runtime.new_context_with_intrinsics(["base", "eval"])
-  match restricted {
-    Err(error) => fail(error.message())
-    Ok(context) => {
-      defer context.destroy()
-      let json = context.eval("typeof JSON")
-      defer json.destroy()
-      inspect(json.to_string_lossy(context), content="undefined")
-    }
-  }
-}
-```
-
-## Module loader
-
-`Runtime::set_module_loader()` supplies source text for ES module specifiers.
-Returning `None` produces a normal QuickJS reference error.
-
-```mbt check
-///|
-test {
-  let runtime = @quickjs.Runtime::new()
-  defer runtime.destroy()
-  assert_true(
-    runtime.set_module_loader(name => {
-      if name == "answer" {
-        Some("export const answer = 42;")
-      } else {
-        None
-      }
-    }),
-  )
-  let context = runtime.new_context()
-  defer context.destroy()
-  let value = context.eval_checked(
-    "import { answer } from 'answer'; answer",
-    options=@quickjs.EvalOptions::for_module(),
-  )
-  match value {
-    Ok(promise) => {
-      defer promise.destroy()
-      while runtime.is_job_pending() {
-        ignore(runtime.execute_pending_job())
-      }
-    }
-    Err(error) => fail(error.message())
-  }
-}
-```
-
-## Features
-
-- Native-only MoonBit package built on top of a small FFI surface
-- QuickJS engine compiled from vendored C sources on Windows, Linux, and macOS
-- Explicit lifecycle management plus `Runtime::scope()` / `with_context()` helpers
-- Checked evaluation, conversion, and property APIs with `QuickJsError`
-- Interrupt flags, intrinsic allowlists, and a MoonBit-backed ES module loader
-- Length-aware string boundaries that preserve embedded NUL bytes
-- Routines for evaluation, JSON parsing, property access, and Promise jobs
-- Host callbacks exposed as JavaScript globals with JSON argument and result bridging
+仅支持 native 目标（`supported_targets = "+native"`），按 `Value` → `Context` → `Runtime` 的顺序销毁句柄。

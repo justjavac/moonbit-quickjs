@@ -33,6 +33,23 @@ pub fn Context::add_intrinsic(self : Context, name : String) -> Bool {
 ///
 /// This is the recommended way to build a sandbox: start with `["base"]` and
 /// add only what the plugin actually needs. An unknown name returns `Err`.
+///
+/// # Example
+/// ```mbt check
+/// test {
+///   let runtime = @core.Runtime::new()
+///   defer runtime.destroy()
+///   let context = match runtime.new_context_with_intrinsics(["base", "eval"]) {
+///     Err(error) => fail(error.message())
+///     Ok(context) => context
+///   }
+///   defer context.destroy()
+///
+///   let json = context.eval("typeof JSON")
+///   defer json.destroy()
+///   inspect(json.to_string_lossy(context), content="undefined")
+/// }
+/// ```
 pub fn Runtime::new_context_with_intrinsics(
   self : Runtime,
   names : Array[String],
@@ -115,6 +132,32 @@ pub fn Context::eval(
 /// Unlike `Context::eval()`, this consumes the pending exception and returns
 /// `Err(QuickJsError)` on failure. The caller owns the `Value` in the `Ok`
 /// case and should destroy it after use.
+///
+/// # Example
+/// ```mbt check
+/// test {
+///   let runtime = @core.Runtime::new()
+///   defer runtime.destroy()
+///   let context = runtime.new_context()
+///   defer context.destroy()
+///
+///   match context.eval_checked("41 + 1") {
+///     Ok(value) => {
+///       defer value.destroy()
+///       inspect(value.to_int32(context), content="42")
+///     }
+///     Err(error) => fail(error.message())
+///   }
+///
+///   match context.eval_checked("throw new Error('boom')") {
+///     Ok(value) => {
+///       value.destroy()
+///       fail("expected an error")
+///     }
+///     Err(error) => assert_true(error.message().contains("boom"))
+///   }
+/// }
+/// ```
 pub fn Context::eval_checked(
   self : Context,
   code : String,
@@ -132,6 +175,30 @@ pub fn Context::eval_checked(
 
 ///|
 /// Parses JSON text and returns a typed result.
+///
+/// On success the caller owns the returned `Value`; on failure the pending
+/// exception is converted into a `QuickJsError`. This is the checked
+/// counterpart of `Context::parse_json()`.
+///
+/// # Example
+/// ```mbt check
+/// test {
+///   let runtime = @core.Runtime::new()
+///   defer runtime.destroy()
+///   let context = runtime.new_context()
+///   defer context.destroy()
+///
+///   match context.parse_json_checked("{\"answer\":42}") {
+///     Ok(value) => {
+///       defer value.destroy()
+///       let answer = value.get_property(context, "answer")
+///       defer answer.destroy()
+///       inspect(answer.to_int32(context), content="42")
+///     }
+///     Err(error) => fail(error.message())
+///   }
+/// }
+/// ```
 pub fn Context::parse_json_checked(
   self : Context,
   text : String,
@@ -152,6 +219,23 @@ pub fn Context::parse_json_checked(
 ///
 /// This preserves embedded NUL bytes because the conversion reads the exact
 /// QuickJS string length instead of stopping at the first zero byte.
+///
+/// # Example
+/// ```mbt check
+/// test {
+///   let runtime = @core.Runtime::new()
+///   defer runtime.destroy()
+///   let context = runtime.new_context()
+///   defer context.destroy()
+///
+///   let value = context.new_string("a\u{0000}b")
+///   defer value.destroy()
+///   match context.try_to_string(value) {
+///     Ok(text) => inspect(text.length(), content="3")
+///     Err(error) => fail(error.message())
+///   }
+/// }
+/// ```
 pub fn Context::try_to_string(
   self : Context,
   value : Value,
@@ -170,6 +254,20 @@ pub fn Context::try_to_string(
 ///
 /// This is the recommended scope helper for one-shot evaluations because it
 /// keeps the explicit `Value` lifetime correct even when `f` returns early.
+/// For evaluation errors, use `Context::eval_checked()` instead.
+///
+/// # Example
+/// ```mbt check
+/// test {
+///   let runtime = @core.Runtime::new()
+///   defer runtime.destroy()
+///   let context = runtime.new_context()
+///   defer context.destroy()
+///
+///   let answer = context.with_eval("6 * 7", value => value.to_int32(context))
+///   inspect(answer, content="42")
+/// }
+/// ```
 pub fn[T] Context::with_eval(
   self : Context,
   code : String,
@@ -303,6 +401,21 @@ pub fn Context::get_exception(self : Context) -> Value {
 /// the context. This is convenient for logging, testing, and simple host-side
 /// error reporting when you do not need structured access to the exception
 /// object.
+///
+/// # Example
+/// ```mbt check
+/// test {
+///   let runtime = @core.Runtime::new()
+///   defer runtime.destroy()
+///   let context = runtime.new_context()
+///   defer context.destroy()
+///
+///   let failed = context.eval("throw new Error('boom')")
+///   defer failed.destroy()
+///   assert_true(failed.is_exception())
+///   inspect(context.exception_message(), content="Error: boom")
+/// }
+/// ```
 pub fn Context::exception_message(self : Context) -> String {
   @ffi.from_cstr(quickjs_context_exception_message(self))
 }
@@ -506,6 +619,24 @@ pub fn Context::to_string_lossy(self : Context, value : Value) -> String {
 /// Returns the state of a JavaScript Promise, or `-1` when `value` is not a
 /// Promise. See `promise_state_pending`, `promise_state_fulfilled`, and
 /// `promise_state_rejected`.
+///
+/// # Example
+/// ```mbt check
+/// test {
+///   let runtime = @core.Runtime::new()
+///   defer runtime.destroy()
+///   let context = runtime.new_context()
+///   defer context.destroy()
+///
+///   let promise = context.eval("Promise.resolve(42)")
+///   defer promise.destroy()
+///   assert_eq(promise.promise_state(context), @core.promise_state_fulfilled)
+///
+///   let result = promise.promise_result(context)
+///   defer result.destroy()
+///   inspect(result.to_int32(context), content="42")
+/// }
+/// ```
 pub fn Context::promise_state(self : Context, value : Value) -> Int32 {
   quickjs_value_promise_state(self, value)
 }
@@ -513,12 +644,38 @@ pub fn Context::promise_state(self : Context, value : Value) -> Int32 {
 ///|
 /// Returns the fulfilled value or rejection reason of a settled Promise.
 /// The caller owns the returned handle and should destroy it after use.
+/// For a pending or non-Promise value the result is `undefined`; use
+/// `Context::promise_state()` to check settlement first.
 pub fn Context::promise_result(self : Context, value : Value) -> Value {
   quickjs_value_promise_result(self, value)
 }
 
 ///|
 /// Detaches an `ArrayBuffer` value in place.
+///
+/// After detaching, the buffer's `byteLength` becomes zero and its backing
+/// storage is released. The handle itself remains valid and must still be
+/// destroyed by the caller.
+///
+/// # Example
+/// ```mbt check
+/// test {
+///   let runtime = @core.Runtime::new()
+///   defer runtime.destroy()
+///   let context = runtime.new_context()
+///   defer context.destroy()
+///
+///   let buffer = context.eval(
+///     "globalThis.buffer = new Uint8Array([1, 2, 3]).buffer",
+///   )
+///   defer buffer.destroy()
+///   buffer.detach_array_buffer(context)
+///
+///   let length = context.eval("globalThis.buffer.byteLength")
+///   defer length.destroy()
+///   inspect(length.to_int32(context), content="0")
+/// }
+/// ```
 pub fn Context::detach_array_buffer(self : Context, value : Value) -> Unit {
   ignore(quickjs_value_detach_array_buffer(self, value))
 }

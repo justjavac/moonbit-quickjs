@@ -32,6 +32,32 @@ pub type Runtime
 /// Create one flag, attach it with `Runtime::set_interrupt()`, and set it from
 /// the host (for example from a deadline timer) to abort the current script.
 /// Clearing the flag lets the same runtime be reused afterwards.
+///
+/// # Example
+/// ```mbt check
+/// test {
+///   let runtime = @core.Runtime::new()
+///   defer runtime.destroy()
+///   let flag = @core.InterruptFlag::new()
+///   runtime.set_interrupt(flag)
+///   let context = runtime.new_context()
+///   defer context.destroy()
+///
+///   assert_true(context.define_host_function("stop", (_, _) => {
+///     flag.set(true)
+///     "true"
+///   }))
+///   let value = context.eval("stop(); while (true) {}")
+///   defer value.destroy()
+///   assert_true(value.is_exception())
+///
+///   flag.set(false)
+///   runtime.clear_interrupt()
+///   let recovered = context.eval("1 + 1")
+///   defer recovered.destroy()
+///   inspect(recovered.to_int32(context), content="2")
+/// }
+/// ```
 #external
 pub type InterruptFlag
 
@@ -114,6 +140,23 @@ pub let eval_type_indirect : Int32 = 3
 /// Combine this flag with an evaluation type such as `eval_type_global`.
 /// For example, `eval_type_global | eval_flag_strict` evaluates a top-level
 /// script in strict mode.
+///
+/// # Example
+/// ```mbt check
+/// test {
+///   let runtime = @core.Runtime::new()
+///   defer runtime.destroy()
+///   let context = runtime.new_context()
+///   defer context.destroy()
+///
+///   let value = context.eval(
+///     "function f() { return this; } f()",
+///     flags=@core.eval_type_global | @core.eval_flag_strict,
+///   )
+///   defer value.destroy()
+///   inspect(value.is_undefined(), content="true")
+/// }
+/// ```
 pub let eval_flag_strict : Int32 = 1 << 3
 
 ///|

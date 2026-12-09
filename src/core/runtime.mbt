@@ -35,6 +35,36 @@ pub fn InterruptFlag::set(self : InterruptFlag, value : Bool) -> Unit {
 /// `None` when the module cannot be found. Returning `None` surfaces as a
 /// normal QuickJS reference error at the `import` site. Installing a new
 /// loader replaces the previous one.
+///
+/// # Example
+/// ```mbt check
+/// test {
+///   let runtime = @core.Runtime::new()
+///   defer runtime.destroy()
+///   assert_true(runtime.set_module_loader(name => {
+///     if name == "answer" {
+///       Some("export const answer = 42;")
+///     } else {
+///       None
+///     }
+///   }))
+///   let context = runtime.new_context()
+///   defer context.destroy()
+///
+///   match context.eval_checked(
+///     "import { answer } from 'answer'; answer",
+///     options=@core.EvalOptions::for_module(),
+///   ) {
+///     Ok(promise) => {
+///       defer promise.destroy()
+///       while runtime.is_job_pending() {
+///         ignore(runtime.execute_pending_job())
+///       }
+///     }
+///     Err(error) => fail(error.message())
+///   }
+/// }
+/// ```
 pub fn Runtime::set_module_loader(
   self : Runtime,
   loader : (String) -> String?,
@@ -65,6 +95,10 @@ pub fn Runtime::set_interrupt(self : Runtime, flag : InterruptFlag) -> Unit {
 
 ///|
 /// Removes the interrupt handler from this runtime.
+///
+/// The flag object remains usable and can be attached again later. Calling
+/// `InterruptFlag::set(flag, false)` alone also resumes execution while the
+/// handler stays attached.
 pub fn Runtime::clear_interrupt(self : Runtime) -> Unit {
   quickjs_runtime_clear_interrupt(self)
 }
@@ -74,6 +108,18 @@ pub fn Runtime::clear_interrupt(self : Runtime) -> Unit {
 ///
 /// This is the safest way to own a runtime because `defer` releases it even
 /// when the callback exits early.
+///
+/// # Example
+/// ```mbt check
+/// test {
+///   let answer = @core.Runtime::scope(runtime =>
+///     runtime.with_context(context =>
+///       context.with_eval("40 + 2", value => value.to_int32(context))
+///     )
+///   )
+///   inspect(answer, content="42")
+/// }
+/// ```
 pub fn[T] Runtime::scope(f : (Runtime) -> T) -> T {
   let runtime = Runtime::new()
   defer runtime.destroy()
@@ -85,6 +131,18 @@ pub fn[T] Runtime::scope(f : (Runtime) -> T) -> T {
 ///
 /// Values created inside `f` should still be destroyed by the caller, or use
 /// `Context::with_eval()` for a single evaluated value.
+///
+/// # Example
+/// ```mbt check
+/// test {
+///   let runtime = @core.Runtime::new()
+///   defer runtime.destroy()
+///   let answer = runtime.with_context(context =>
+///     context.with_eval("6 * 7", value => value.to_int32(context))
+///   )
+///   inspect(answer, content="42")
+/// }
+/// ```
 pub fn[T] Runtime::with_context(self : Runtime, f : (Context) -> T) -> T {
   let context = self.new_context()
   defer context.destroy()
@@ -211,6 +269,39 @@ pub fn Runtime::execute_pending_job(self : Runtime) -> Int32 {
 /// only the alias and never frees the original context. `None` means there
 /// was no job or the job failed; use `Runtime::is_job_pending()` and the
 /// context exception state for details.
+///
+/// # Example
+/// ```mbt check
+/// test {
+///   let runtime = @core.Runtime::new()
+///   defer runtime.destroy()
+///   let context = runtime.new_context()
+///   defer context.destroy()
+///
+///   let setup = context.eval(
+///     "globalThis.owner = 'A'; Promise.resolve(1).then(v => { globalThis.done = v; });",
+///   )
+///   defer setup.destroy()
+///
+///   while runtime.is_job_pending() {
+///     let result = runtime.execute_pending_job_with_context()
+///     assert_true(result.0 > 0)
+///     match result.1 {
+///       None => fail("job did not report its context")
+///       Some(job_context) => {
+///         defer job_context.destroy()
+///         let owner = job_context.eval("owner")
+///         defer owner.destroy()
+///         inspect(owner.to_string_lossy(job_context), content="A")
+///       }
+///     }
+///   }
+///
+///   let done = context.eval("done")
+///   defer done.destroy()
+///   inspect(done.to_int32(context), content="1")
+/// }
+/// ```
 pub fn Runtime::execute_pending_job_with_context(
   self : Runtime,
 ) -> (Int32, Context?) {

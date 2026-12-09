@@ -14,6 +14,22 @@ pub fn Value::destroy(self : Value) -> Unit {
 /// This is useful when the same value needs to outlive another owner or be
 /// stored in multiple places. The duplicated handle must be destroyed
 /// independently from the original handle.
+///
+/// # Example
+/// ```mbt check
+/// test {
+///   let runtime = @core.Runtime::new()
+///   defer runtime.destroy()
+///   let context = runtime.new_context()
+///   defer context.destroy()
+///
+///   let original = context.new_string("moonbit")
+///   defer original.destroy()
+///   let copy = original.dup()
+///   defer copy.destroy()
+///   inspect(copy.to_string_lossy(context), content="moonbit")
+/// }
+/// ```
 pub fn Value::dup(self : Value) -> Value {
   quickjs_value_dup(self)
 }
@@ -86,7 +102,24 @@ pub fn Value::is_object(self : Value) -> Bool {
 ///
 /// The returned property is a new handle owned by the caller. If the property
 /// access throws, for example because of a getter or proxy trap, the result is
-/// the QuickJS exception sentinel.
+/// the QuickJS exception sentinel. Missing properties usually produce
+/// `undefined` rather than the sentinel.
+///
+/// # Example
+/// ```mbt check
+/// test {
+///   let runtime = @core.Runtime::new()
+///   defer runtime.destroy()
+///   let context = runtime.new_context()
+///   defer context.destroy()
+///
+///   let parsed = context.parse_json("{\"answer\":42}")
+///   defer parsed.destroy()
+///   let answer = parsed.get_property(context, "answer")
+///   defer answer.destroy()
+///   inspect(answer.to_int32(context), content="42")
+/// }
+/// ```
 pub fn Value::get_property(
   self : Value,
   context : Context,
@@ -150,7 +183,23 @@ pub fn Value::set_property(
 ///
 /// The returned property is a new handle owned by the caller. This is useful
 /// for traversing arrays, tuples, and array-like objects exposed from
-/// JavaScript.
+/// JavaScript. Out-of-range indices produce `undefined`.
+///
+/// # Example
+/// ```mbt check
+/// test {
+///   let runtime = @core.Runtime::new()
+///   defer runtime.destroy()
+///   let context = runtime.new_context()
+///   defer context.destroy()
+///
+///   let parsed = context.parse_json("[10, 20, 30]")
+///   defer parsed.destroy()
+///   let third = parsed.get_index(context, 2)
+///   defer third.destroy()
+///   inspect(third.to_int32(context), content="30")
+/// }
+/// ```
 pub fn Value::get_index(
   self : Value,
   context : Context,
@@ -201,6 +250,30 @@ pub fn Value::set_index(
 ///
 /// Failures such as `Symbol`, `BigInt`, or a throwing `valueOf()` return
 /// `Err(QuickJsError)` instead of silently producing `0`.
+///
+/// # Example
+/// ```mbt check
+/// test {
+///   let runtime = @core.Runtime::new()
+///   defer runtime.destroy()
+///   let context = runtime.new_context()
+///   defer context.destroy()
+///
+///   let number = context.new_string("42")
+///   defer number.destroy()
+///   match number.try_to_int32(context) {
+///     Ok(value) => inspect(value, content="42")
+///     Err(error) => fail(error.message())
+///   }
+///
+///   let symbol = context.eval("Symbol('x')")
+///   defer symbol.destroy()
+///   match symbol.try_to_int32(context) {
+///     Ok(_) => fail("expected a conversion failure")
+///     Err(error) => assert_true(error.message().length() > 0)
+///   }
+/// }
+/// ```
 pub fn Value::try_to_int32(
   self : Value,
   context : Context,
@@ -216,6 +289,9 @@ pub fn Value::try_to_int32(
 
 ///|
 /// Converts this value to a float, reporting coercion failures.
+///
+/// Uses normal JavaScript numeric coercion; see `Value::try_to_int32()` for
+/// an example of the success and failure pattern.
 pub fn Value::try_to_float64(
   self : Value,
   context : Context,
@@ -231,6 +307,9 @@ pub fn Value::try_to_float64(
 
 ///|
 /// Converts this value to a boolean, reporting coercion failures.
+///
+/// Truthiness follows JavaScript semantics; see `Value::try_to_int32()` for
+/// an example of the success and failure pattern.
 pub fn Value::try_to_bool(
   self : Value,
   context : Context,
@@ -246,6 +325,32 @@ pub fn Value::try_to_bool(
 
 ///|
 /// Sets a named property, reporting failures instead of returning a raw code.
+///
+/// This checks the QuickJS status code and converts the pending exception into
+/// a `QuickJsError` when the write fails, for example on a primitive target.
+///
+/// # Example
+/// ```mbt check
+/// test {
+///   let runtime = @core.Runtime::new()
+///   defer runtime.destroy()
+///   let context = runtime.new_context()
+///   defer context.destroy()
+///
+///   let object = context.new_object()
+///   defer object.destroy()
+///   let answer = context.new_int32(42)
+///   defer answer.destroy()
+///
+///   match object.try_set_property(context, "answer", answer) {
+///     Ok(_) => ()
+///     Err(error) => fail(error.message())
+///   }
+///   let read_back = object.get_property(context, "answer")
+///   defer read_back.destroy()
+///   inspect(read_back.to_int32(context), content="42")
+/// }
+/// ```
 pub fn Value::try_set_property(
   self : Value,
   context : Context,
@@ -262,6 +367,9 @@ pub fn Value::try_set_property(
 
 ///|
 /// Sets an indexed property, reporting failures instead of returning a raw code.
+///
+/// The error handling follows `Value::try_set_property()`; use this variant
+/// when populating arrays from MoonBit.
 pub fn Value::try_set_index(
   self : Value,
   context : Context,
@@ -307,7 +415,8 @@ pub fn Value::to_bool(self : Value, context : Context) -> Bool {
 /// Converts this value to a string with the given context.
 ///
 /// Use this for host-facing logging and assertions when you want JavaScript
-/// string coercion applied automatically.
+/// string coercion applied automatically. The conversion uses the exact
+/// QuickJS string length, so embedded NUL bytes are preserved.
 pub fn Value::to_string_lossy(self : Value, context : Context) -> String {
   let length = Ref(0)
   let bytes = quickjs_value_to_bytes_exact(context, self, length)
@@ -316,6 +425,7 @@ pub fn Value::to_string_lossy(self : Value, context : Context) -> String {
 
 ///|
 /// Returns the state of this Promise value, or `-1` when it is not a Promise.
+/// See `Context::promise_state()` for a complete example.
 pub fn Value::promise_state(self : Value, context : Context) -> Int32 {
   context.promise_state(self)
 }
@@ -323,12 +433,14 @@ pub fn Value::promise_state(self : Value, context : Context) -> Int32 {
 ///|
 /// Returns the fulfilled value or rejection reason of a settled Promise.
 /// The caller owns the returned handle and should destroy it after use.
+/// See `Context::promise_state()` for an example.
 pub fn Value::promise_result(self : Value, context : Context) -> Value {
   context.promise_result(self)
 }
 
 ///|
 /// Detaches this `ArrayBuffer` value in place.
+/// See `Context::detach_array_buffer()` for an example.
 pub fn Value::detach_array_buffer(self : Value, context : Context) -> Unit {
   context.detach_array_buffer(self)
 }
