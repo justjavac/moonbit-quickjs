@@ -212,3 +212,38 @@ extern "C" fn quickjs_value_detach_array_buffer(
   context : Context,
   value : Value,
 ) -> Int32 = "moonbit_quickjs_value_detach_array_buffer"
+
+///|
+/// Throws a JavaScript `Error` with `message` for Value-level host callbacks.
+#borrow(context, message)
+extern "C" fn quickjs_value_host_throw_error(
+  context : Context,
+  message : Bytes,
+  message_len : Int32,
+) -> Value = "moonbit_quickjs_value_host_throw_error"
+
+///|
+/// Creates a JavaScript function backed by a Value-level MoonBit callback.
+#borrow(context, name, dispatch, handler)
+extern "C" fn quickjs_context_new_function(
+  context : Context,
+  name : Bytes,
+  name_len : Int32,
+  dispatch : FuncRef[
+    ((Context, Value, Value, Int32) -> Value, Context, Value, Value, Int32) -> Value,
+  ],
+  handler : (Context, Value, Value, Int32) -> Value,
+) -> Value = "moonbit_quickjs_context_new_function"
+
+///|
+/// Registers a Value-level MoonBit callback on a dotted global path.
+#borrow(context, path, dispatch, handler)
+extern "C" fn quickjs_context_define_function(
+  context : Context,
+  path : Bytes,
+  path_len : Int32,
+  dispatch : FuncRef[
+    ((Context, Value, Value, Int32) -> Value, Context, Value, Value, Int32) -> Value,
+  ],
+  handler : (Context, Value, Value, Int32) -> Value,
+) -> Int32 = "moonbit_quickjs_context_define_function"

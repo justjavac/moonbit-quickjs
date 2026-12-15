@@ -679,3 +679,111 @@ pub fn Context::promise_result(self : Context, value : Value) -> Value {
 pub fn Context::detach_array_buffer(self : Context, value : Value) -> Unit {
   ignore(quickjs_value_detach_array_buffer(self, value))
 }
+
+///|
+/// Adapts a Value-level MoonBit callback into the low-level C trampoline shape.
+fn adapt_value_callback(
+  callback : (Context, Value, Array[Value]) -> Result[Value, String],
+) -> (Context, Value, Value, Int32) -> Value {
+  fn(ctx, this_val, args_array, argc) {
+    let args : Array[Value] = Array(capacity=argc)
+    for i = 0; i < argc; i = i + 1 {
+      args.push(args_array.get_index(ctx, i.reinterpret_as_uint()))
+    }
+    defer (for arg in args {
+      arg.destroy()
+    })
+    match callback(ctx, this_val, args) {
+      Ok(result) => {
+        let out = result.dup()
+        result.destroy()
+        out
+      }
+      Err(message) => {
+        let msg_bytes = @ffi.to_cstr(message)
+        quickjs_value_host_throw_error(ctx, msg_bytes, cstr_len(msg_bytes))
+      }
+    }
+  }
+}
+
+///|
+/// Creates a JavaScript function backed by a Value-level MoonBit callback.
+///
+/// Unlike `Context::define_host_function()`, arguments and return values are
+/// passed directly as `Value` handles with zero JSON serialization, supporting
+/// `Uint8Array`, `ArrayBuffer`, `Promise`, objects, and functions. Returning
+/// `Err(message)` throws a JavaScript `Error` at the call site.
+///
+/// Ownership and lifetime:
+/// - The `ctx`, `this_val`, and `args` handles passed to `callback` are
+///   borrowed for the duration of the call; do not retain `ctx` past return,
+///   and call `.dup()` to retain `this_val` or any element of `args`.
+/// - Returning `Ok(result)` transfers ownership of `result` (returning a
+///   borrowed `this_val` or `args[i]` directly is also safe; if returning a
+///   long-lived external `Value`, call `.dup()` first).
+/// - Registered callbacks are kept alive until `Context::destroy()`, with a
+///   per-context limit of 32,768 callbacks. Returns an exception sentinel on
+///   invalid names or registration failure.
+///
+/// # Example
+/// ```mbt check
+/// test {
+///   let runtime = @core.Runtime::new()
+///   defer runtime.destroy()
+///   let context = runtime.new_context()
+///   defer context.destroy()
+///
+///   assert_true(
+///     context.define_function("host.double", (ctx, _this, args) => {
+///       Ok(ctx.new_int32(args[0].to_int32(ctx) * 2))
+///     }),
+///   )
+///   let value = context.eval("host.double(21)")
+///   defer value.destroy()
+///   inspect(value.to_int32(context), content="42")
+/// }
+/// ```
+pub fn Context::new_function(
+  self : Context,
+  name : String,
+  callback : (Context, Value, Array[Value]) -> Result[Value, String],
+) -> Value {
+  let name_bytes = @ffi.to_cstr(name)
+  let adapted = adapt_value_callback(callback)
+  quickjs_context_new_function(
+    self,
+    name_bytes,
+    cstr_len(name_bytes),
+    fn(handler, ctx, this_val, args_array, argc) {
+      handler(ctx, this_val, args_array, argc)
+    },
+    adapted,
+  )
+}
+
+///|
+/// Installs a Value-level MoonBit callback at a global or dotted path (for
+/// example `"host.fetch"`).
+///
+/// Returns `true` on success, or `false` if `path` is invalid, contains an
+/// embedded NUL byte, collides with a non-object parent, or exceeds the
+/// per-context callback limit (leaving a QuickJS exception on the context).
+pub fn Context::define_function(
+  self : Context,
+  path : String,
+  callback : (Context, Value, Array[Value]) -> Result[Value, String],
+) -> Bool {
+  let path_bytes = @ffi.to_cstr(path)
+  let adapted = adapt_value_callback(callback)
+  quickjs_context_define_function(
+    self,
+    path_bytes,
+    cstr_len(path_bytes),
+    fn(handler, ctx, this_val, args_array, argc) {
+      handler(ctx, this_val, args_array, argc)
+    },
+    adapted,
+  ) ==
+  0
+}
