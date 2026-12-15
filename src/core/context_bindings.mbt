@@ -212,3 +212,21 @@ extern "C" fn quickjs_value_detach_array_buffer(
   context : Context,
   value : Value,
 ) -> Int32 = "moonbit_quickjs_value_detach_array_buffer"
+
+///|
+/// Creates a JavaScript `ArrayBuffer` initialized with a copy of `data`.
+#borrow(context, data)
+extern "C" fn quickjs_context_new_array_buffer(
+  context : Context,
+  data : Bytes,
+  data_len : Int32,
+) -> Value = "moonbit_quickjs_context_new_array_buffer"
+
+///|
+/// Creates a JavaScript `Uint8Array` initialized with a copy of `data`.
+#borrow(context, data)
+extern "C" fn quickjs_context_new_uint8_array(
+  context : Context,
+  data : Bytes,
+  data_len : Int32,
+) -> Value = "moonbit_quickjs_context_new_uint8_array"
