@@ -1,4 +1,45 @@
+#if !defined(_WIN32) && !defined(__APPLE__) && !defined(_POSIX_C_SOURCE) && \
+    !defined(_GNU_SOURCE)
+#define _POSIX_C_SOURCE 200809L
+#endif
+
 #include "stub_internal.h"
+
+#if defined(_WIN32)
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+
+static int moonbit_quickjs_monotonic_ms(uint64_t *out_ms) {
+  LARGE_INTEGER freq;
+  LARGE_INTEGER counter;
+  if (QueryPerformanceFrequency(&freq) && freq.QuadPart > 0 &&
+      QueryPerformanceCounter(&counter) && counter.QuadPart >= 0) {
+    uint64_t f = (uint64_t)freq.QuadPart;
+    uint64_t c = (uint64_t)counter.QuadPart;
+    *out_ms = (c / f) * 1000ULL + ((c % f) * 1000ULL) / f;
+    return 0;
+  }
+  *out_ms = (uint64_t)GetTickCount64();
+  return 0;
+}
+#else
+#include <time.h>
+
+static int moonbit_quickjs_monotonic_ms(uint64_t *out_ms) {
+  struct timespec ts;
+  if (clock_gettime(CLOCK_MONOTONIC, &ts) == 0 ||
+      clock_gettime(CLOCK_REALTIME, &ts) == 0) {
+    *out_ms = (uint64_t)ts.tv_sec * 1000ULL + (uint64_t)(ts.tv_nsec / 1000000L);
+    return 0;
+  }
+  return -1;
+}
+#endif
 
 void moonbit_quickjs_runtime_finalize(void *self) {
   moonbit_quickjs_runtime_t *runtime = self;
@@ -38,14 +79,28 @@ static void moonbit_quickjs_interrupt_flag_finalize(void *self) {
   }
   flag->magic = 0;
   flag->flag = 0;
+  flag->deadline_ms = 0;
+  flag->timed_out = 0;
 }
 
 static int moonbit_quickjs_interrupt_cb(JSRuntime *rt, void *opaque) {
   moonbit_quickjs_interrupt_flag_t *flag = opaque;
 
   (void)rt;
-  return flag != NULL && flag->magic == MOONBIT_QUICKJS_FLAG_MAGIC &&
-         flag->flag != 0;
+  if (flag == NULL || flag->magic != MOONBIT_QUICKJS_FLAG_MAGIC) {
+    return 0;
+  }
+  if (flag->flag != 0) {
+    return 1;
+  }
+  if (flag->deadline_ms != 0) {
+    uint64_t now = 0;
+    if (moonbit_quickjs_monotonic_ms(&now) != 0 || now >= flag->deadline_ms) {
+      flag->timed_out = 1;
+      return 1;
+    }
+  }
+  return 0;
 }
 
 moonbit_quickjs_runtime_t *moonbit_quickjs_make_runtime(JSRuntime *runtime) {
@@ -78,6 +133,8 @@ moonbit_quickjs_interrupt_flag_new(void) {
   );
   flag->magic = MOONBIT_QUICKJS_FLAG_MAGIC;
   flag->flag = 0;
+  flag->deadline_ms = 0;
+  flag->timed_out = 0;
   return flag;
 }
 
@@ -89,6 +146,65 @@ MOONBIT_FFI_EXPORT int32_t moonbit_quickjs_interrupt_flag_set(
     moonbit_quickjs_diagnose_stale("InterruptFlag");
   }
   flag->flag = value;
+  return 0;
+}
+
+MOONBIT_FFI_EXPORT int32_t moonbit_quickjs_interrupt_flag_set_timeout_ms(
+  moonbit_quickjs_interrupt_flag_t *flag,
+  uint64_t timeout_ms
+) {
+  if (flag == NULL || flag->magic != MOONBIT_QUICKJS_FLAG_MAGIC) {
+    moonbit_quickjs_diagnose_stale("InterruptFlag");
+  }
+  flag->timed_out = 0;
+  if (timeout_ms == 0) {
+    flag->deadline_ms = 0;
+  } else {
+    uint64_t now = 0;
+    if (moonbit_quickjs_monotonic_ms(&now) != 0) {
+      /* Fail closed if no clock source is available. */
+      flag->deadline_ms = 1;
+    } else {
+      uint64_t deadline = now + timeout_ms;
+      /* Guard against unsigned wrap-around. */
+      if (deadline < now) {
+        deadline = UINT64_MAX;
+      }
+      flag->deadline_ms = deadline;
+    }
+  }
+  return 0;
+}
+
+MOONBIT_FFI_EXPORT int32_t moonbit_quickjs_interrupt_flag_clear_timeout(
+  moonbit_quickjs_interrupt_flag_t *flag
+) {
+  if (flag == NULL || flag->magic != MOONBIT_QUICKJS_FLAG_MAGIC) {
+    moonbit_quickjs_diagnose_stale("InterruptFlag");
+  }
+  flag->deadline_ms = 0;
+  flag->timed_out = 0;
+  return 0;
+}
+
+MOONBIT_FFI_EXPORT int32_t moonbit_quickjs_interrupt_flag_is_timed_out(
+  moonbit_quickjs_interrupt_flag_t *flag
+) {
+  if (flag == NULL || flag->magic != MOONBIT_QUICKJS_FLAG_MAGIC) {
+    moonbit_quickjs_diagnose_stale("InterruptFlag");
+  }
+  return flag->timed_out != 0;
+}
+
+MOONBIT_FFI_EXPORT int32_t moonbit_quickjs_interrupt_flag_reset(
+  moonbit_quickjs_interrupt_flag_t *flag
+) {
+  if (flag == NULL || flag->magic != MOONBIT_QUICKJS_FLAG_MAGIC) {
+    moonbit_quickjs_diagnose_stale("InterruptFlag");
+  }
+  flag->flag = 0;
+  flag->deadline_ms = 0;
+  flag->timed_out = 0;
   return 0;
 }
 

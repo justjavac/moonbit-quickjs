@@ -74,8 +74,12 @@ pub fn EvalOptions::new(filename? : String, flags? : Int32) -> Self
 
 #external
 pub type InterruptFlag
+pub fn InterruptFlag::clear_timeout(Self) -> Unit
+pub fn InterruptFlag::is_timed_out(Self) -> Bool
 pub fn InterruptFlag::new() -> Self
+pub fn InterruptFlag::reset(Self) -> Unit
 pub fn InterruptFlag::set(Self, Bool) -> Unit
+pub fn InterruptFlag::set_timeout_ms(Self, UInt64) -> Unit
 
 pub struct QuickJsError {
   text : String

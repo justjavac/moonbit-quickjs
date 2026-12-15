@@ -37,6 +37,8 @@ typedef moonbit_bytes_t (*moonbit_quickjs_module_dispatch_fn)(
 typedef struct {
   uint32_t magic;
   int32_t flag;
+  uint64_t deadline_ms;
+  int32_t timed_out;
 } moonbit_quickjs_interrupt_flag_t;
 
 struct moonbit_quickjs_runtime {
