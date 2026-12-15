@@ -30,6 +30,7 @@ pub let promise_state_rejected : Int32
 #external
 pub type Context
 pub fn Context::add_intrinsic(Self, String) -> Bool
+pub fn Context::define_function(Self, String, (Self, Value, Array[Value]) -> Result[Value, String]) -> Bool
 pub fn Context::define_host_function(Self, String, (String, String) -> String) -> Bool
 pub fn Context::destroy(Self) -> Unit
 pub fn Context::detach_array_buffer(Self, Value) -> Unit
@@ -44,6 +45,7 @@ pub fn Context::new(Runtime) -> Self
 pub fn Context::new_array(Self) -> Value
 pub fn Context::new_bool(Self, Bool) -> Value
 pub fn Context::new_float64(Self, Double) -> Value
+pub fn Context::new_function(Self, String, (Self, Value, Array[Value]) -> Result[Value, String]) -> Value
 pub fn Context::new_int32(Self, Int32) -> Value
 pub fn Context::new_object(Self) -> Value
 pub fn Context::new_raw(Runtime) -> Self

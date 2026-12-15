@@ -2,19 +2,38 @@
 
 void moonbit_quickjs_context_finalize(void *self) {
   moonbit_quickjs_context_t *context = self;
+  moonbit_quickjs_host_callback_t *host_callbacks;
+  int32_t host_callback_count;
+  moonbit_quickjs_value_host_callback_t *value_host_callbacks;
+  int32_t value_host_callback_count;
   int32_t index;
 
   if (context == NULL || context->magic != MOONBIT_QUICKJS_CONTEXT_MAGIC) {
     return;
   }
+  context->magic = 0;
 
-  for (index = 0; index < context->host_callback_count; index++) {
-    moonbit_quickjs_host_callback_release(&context->host_callbacks[index]);
-  }
-  free(context->host_callbacks);
+  host_callbacks = context->host_callbacks;
+  host_callback_count = context->host_callback_count;
   context->host_callbacks = NULL;
   context->host_callback_count = 0;
   context->host_callback_capacity = 0;
+
+  value_host_callbacks = context->value_host_callbacks;
+  value_host_callback_count = context->value_host_callback_count;
+  context->value_host_callbacks = NULL;
+  context->value_host_callback_count = 0;
+  context->value_host_callback_capacity = 0;
+
+  for (index = 0; index < host_callback_count; index++) {
+    moonbit_quickjs_host_callback_release(&host_callbacks[index]);
+  }
+  free(host_callbacks);
+
+  for (index = 0; index < value_host_callback_count; index++) {
+    moonbit_quickjs_value_host_callback_release(&value_host_callbacks[index]);
+  }
+  free(value_host_callbacks);
 
   if (context->owns_context && context->context != NULL &&
       context->runtime_owner != NULL &&
@@ -27,7 +46,6 @@ void moonbit_quickjs_context_finalize(void *self) {
     moonbit_decref(context->runtime_owner);
     context->runtime_owner = NULL;
   }
-  context->magic = 0;
 }
 
 moonbit_quickjs_context_t *moonbit_quickjs_make_context(
@@ -51,9 +69,38 @@ moonbit_quickjs_context_t *moonbit_quickjs_make_context(
   wrapped->host_callbacks = NULL;
   wrapped->host_callback_count = 0;
   wrapped->host_callback_capacity = 0;
+  wrapped->value_host_callbacks = NULL;
+  wrapped->value_host_callback_count = 0;
+  wrapped->value_host_callback_capacity = 0;
   moonbit_incref(runtime_owner);
   JS_SetContextOpaque(context, wrapped);
   return wrapped;
+}
+
+moonbit_quickjs_context_t *moonbit_quickjs_make_context_alias(
+  moonbit_quickjs_context_t *source
+) {
+  moonbit_quickjs_context_t *alias;
+
+  if (source == NULL || source->magic != MOONBIT_QUICKJS_CONTEXT_MAGIC) {
+    abort();
+  }
+  alias = moonbit_make_external_object(
+    moonbit_quickjs_context_finalize,
+    sizeof(moonbit_quickjs_context_t)
+  );
+  alias->magic = MOONBIT_QUICKJS_CONTEXT_MAGIC;
+  alias->owns_context = 0;
+  alias->context = source->context;
+  alias->runtime_owner = source->runtime_owner;
+  alias->host_callbacks = NULL;
+  alias->host_callback_count = 0;
+  alias->host_callback_capacity = 0;
+  alias->value_host_callbacks = NULL;
+  alias->value_host_callback_count = 0;
+  alias->value_host_callback_capacity = 0;
+  moonbit_incref(alias->runtime_owner);
+  return alias;
 }
 
 MOONBIT_FFI_EXPORT moonbit_quickjs_context_t *moonbit_quickjs_context_new(

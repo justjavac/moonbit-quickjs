@@ -240,18 +240,7 @@ moonbit_quickjs_runtime_take_job_context(
   if (source == NULL) {
     return NULL;
   }
-  alias = moonbit_make_external_object(
-    moonbit_quickjs_context_finalize,
-    sizeof(moonbit_quickjs_context_t)
-  );
-  alias->magic = MOONBIT_QUICKJS_CONTEXT_MAGIC;
-  alias->owns_context = 0;
-  alias->context = source->context;
-  alias->runtime_owner = source->runtime_owner;
-  alias->host_callbacks = NULL;
-  alias->host_callback_count = 0;
-  alias->host_callback_capacity = 0;
-  moonbit_incref(alias->runtime_owner);
+  alias = moonbit_quickjs_make_context_alias(source);
 
   moonbit_decref(source);
   runtime->last_job_context = NULL;
