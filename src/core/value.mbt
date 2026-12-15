@@ -444,3 +444,38 @@ pub fn Value::promise_result(self : Value, context : Context) -> Value {
 pub fn Value::detach_array_buffer(self : Value, context : Context) -> Unit {
   context.detach_array_buffer(self)
 }
+
+///|
+/// Reports whether this value is an attached `ArrayBuffer` (or
+/// `SharedArrayBuffer`). Detached buffers return `false`.
+pub fn Value::is_array_buffer(self : Value, context : Context) -> Bool {
+  quickjs_value_is_array_buffer(context, self)
+}
+
+///|
+/// Reports whether this value is an attached `TypedArray` view (such as
+/// `Uint8Array`, excluding `DataView`). Detached or out-of-bounds views return
+/// `false`.
+pub fn Value::is_typed_array(self : Value, context : Context) -> Bool {
+  quickjs_value_is_typed_array(context, self)
+}
+
+///|
+/// Extracts a copy of the raw bytes from an attached `ArrayBuffer` (or
+/// `SharedArrayBuffer`) or `TypedArray` view (excluding `DataView`) into
+/// MoonBit `Bytes`, respecting `byteOffset` and `byteLength` for subviews.
+///
+/// Note: relies on QuickJS `JS_GetTypedArrayBuffer`, which reports the initial
+/// view length for length-tracking views over ES2024 resizable `ArrayBuffer`s.
+pub fn Value::to_bytes(
+  self : Value,
+  context : Context,
+) -> Result[Bytes, QuickJsError] {
+  let length = Ref(0)
+  let bytes = quickjs_value_to_binary_bytes(context, self, length)
+  if length.val < 0 {
+    Err(error_from_context(context))
+  } else {
+    Ok(bytes)
+  }
+}

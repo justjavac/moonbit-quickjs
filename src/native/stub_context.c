@@ -288,3 +288,44 @@ MOONBIT_FFI_EXPORT moonbit_quickjs_value_t *moonbit_quickjs_context_json_stringi
   );
   return moonbit_quickjs_make_value(stringified, context->runtime_owner);
 }
+
+MOONBIT_FFI_EXPORT moonbit_quickjs_value_t *
+moonbit_quickjs_context_new_array_buffer(
+  moonbit_quickjs_context_t *context,
+  const uint8_t *data,
+  int32_t data_len
+) {
+  static const uint8_t empty = 0;
+  JSContext *ctx = moonbit_quickjs_require_context(context);
+  size_t len = (data != NULL && data_len > 0) ? (size_t)data_len : 0;
+  const uint8_t *src = len > 0 ? data : &empty;
+  JSValue ab = JS_NewArrayBufferCopy(ctx, src, len);
+  return moonbit_quickjs_make_value(ab, context->runtime_owner);
+}
+
+MOONBIT_FFI_EXPORT moonbit_quickjs_value_t *
+moonbit_quickjs_context_new_uint8_array(
+  moonbit_quickjs_context_t *context,
+  const uint8_t *data,
+  int32_t data_len
+) {
+  static const uint8_t empty = 0;
+  JSContext *ctx = moonbit_quickjs_require_context(context);
+  size_t len = (data != NULL && data_len > 0) ? (size_t)data_len : 0;
+  const uint8_t *src = len > 0 ? data : &empty;
+  JSValue ab = JS_NewArrayBufferCopy(ctx, src, len);
+  JSValue args[3];
+  JSValue u8;
+
+  if (JS_IsException(ab)) {
+    return moonbit_quickjs_make_value(ab, context->runtime_owner);
+  }
+  /* js_typed_array_constructor reads argv[1] (offset) and argv[2] (length)
+   * unconditionally when argv[0] is an ArrayBuffer, so pass all 3 slots. */
+  args[0] = ab;
+  args[1] = JS_UNDEFINED;
+  args[2] = JS_UNDEFINED;
+  u8 = JS_NewTypedArray(ctx, 3, args, JS_TYPED_ARRAY_UINT8);
+  JS_FreeValue(ctx, ab);
+  return moonbit_quickjs_make_value(u8, context->runtime_owner);
+}

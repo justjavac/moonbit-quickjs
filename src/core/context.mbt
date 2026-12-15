@@ -679,3 +679,57 @@ pub fn Context::promise_result(self : Context, value : Value) -> Value {
 pub fn Context::detach_array_buffer(self : Context, value : Value) -> Unit {
   ignore(quickjs_value_detach_array_buffer(self, value))
 }
+
+///|
+/// Creates a JavaScript `ArrayBuffer` containing a copy of `data`.
+///
+/// The caller owns the returned `Value` handle (which may be an exception
+/// sentinel on allocation failure) and must destroy it when finished.
+///
+/// # Example
+/// ```mbt check
+/// test {
+///   let runtime = @core.Runtime::new()
+///   defer runtime.destroy()
+///   let context = runtime.new_context()
+///   defer context.destroy()
+///
+///   let ab = context.new_array_buffer(b"hi")
+///   defer ab.destroy()
+///   assert_true(ab.is_array_buffer(context))
+///   match ab.to_bytes(context) {
+///     Ok(bytes) => assert_eq(bytes, b"hi")
+///     Err(err) => fail(err.message())
+///   }
+/// }
+/// ```
+pub fn Context::new_array_buffer(self : Context, data : Bytes) -> Value {
+  quickjs_context_new_array_buffer(self, data, data.length())
+}
+
+///|
+/// Creates a JavaScript `Uint8Array` containing a copy of `data`.
+///
+/// The caller owns the returned `Value` handle (which may be an exception
+/// sentinel on allocation failure) and must destroy it when finished.
+///
+/// # Example
+/// ```mbt check
+/// test {
+///   let runtime = @core.Runtime::new()
+///   defer runtime.destroy()
+///   let context = runtime.new_context()
+///   defer context.destroy()
+///
+///   let u8 = context.new_uint8_array(b"\x01\x02\x03")
+///   defer u8.destroy()
+///   assert_true(u8.is_typed_array(context))
+///   match u8.to_bytes(context) {
+///     Ok(bytes) => assert_eq(bytes, b"\x01\x02\x03")
+///     Err(err) => fail(err.message())
+///   }
+/// }
+/// ```
+pub fn Context::new_uint8_array(self : Context, data : Bytes) -> Value {
+  quickjs_context_new_uint8_array(self, data, data.length())
+}
