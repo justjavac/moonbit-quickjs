@@ -47,8 +47,22 @@ struct moonbit_quickjs_runtime {
   moonbit_quickjs_context_t *last_job_context;
   moonbit_quickjs_module_dispatch_fn module_dispatch;
   moonbit_quickjs_host_handler_t module_handler;
+  moonbit_quickjs_module_dispatch_fn bytecode_module_dispatch;
+  moonbit_quickjs_host_handler_t bytecode_module_handler;
+  int32_t bytecode_module_rom_data;
   char *module_base_dir;
+  moonbit_bytes_t *rom_buffers;
+  int32_t rom_buffer_count;
+  int32_t rom_buffer_capacity;
 };
+
+typedef struct moonbit_quickjs_module_state {
+  JSModuleDef *module;
+  uint8_t state;
+} moonbit_quickjs_module_state_t;
+
+#define MOONBIT_QUICKJS_MODULE_EVALUATED 1u
+#define MOONBIT_QUICKJS_MODULE_FAILED 2u
 
 struct moonbit_quickjs_context {
   uint32_t magic;
@@ -58,6 +72,9 @@ struct moonbit_quickjs_context {
   moonbit_quickjs_host_callback_t *host_callbacks;
   int32_t host_callback_count;
   int32_t host_callback_capacity;
+  moonbit_quickjs_module_state_t *module_states;
+  int32_t module_state_count;
+  int32_t module_state_capacity;
 };
 
 struct moonbit_quickjs_value {
@@ -105,6 +122,13 @@ moonbit_quickjs_context_t *moonbit_quickjs_make_context(
 moonbit_quickjs_value_t *moonbit_quickjs_make_value(
   JSValue value,
   moonbit_quickjs_runtime_t *runtime_owner
+);
+int32_t moonbit_quickjs_runtime_pin_rom_buffer(
+  moonbit_quickjs_runtime_t *runtime,
+  moonbit_bytes_t bytes
+);
+void moonbit_quickjs_clear_callback_loaders(
+  moonbit_quickjs_runtime_t *runtime
 );
 
 /* Host callback helpers (stub_host_callback.c) */

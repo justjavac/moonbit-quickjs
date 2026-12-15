@@ -28,11 +28,7 @@ static char *moonbit_quickjs_strdup_len(const char *bytes, int32_t len) {
 static void moonbit_quickjs_clear_callback_loader(
   moonbit_quickjs_runtime_t *runtime
 ) {
-  if (runtime->module_handler != NULL) {
-    moonbit_decref(runtime->module_handler);
-    runtime->module_handler = NULL;
-  }
-  runtime->module_dispatch = NULL;
+  moonbit_quickjs_clear_callback_loaders(runtime);
 }
 
 static void moonbit_quickjs_normalize_slashes(char *path) {
@@ -305,6 +301,7 @@ int moonbit_quickjs_set_import_meta(
   url_buf = malloc(name_len + 16);
   if (url_buf == NULL) {
     JS_FreeCString(ctx, module_name);
+    JS_ThrowOutOfMemory(ctx);
     return -1;
   }
   if (strstr(module_name, "://") != NULL) {
