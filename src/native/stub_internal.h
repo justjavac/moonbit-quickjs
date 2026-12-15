@@ -58,6 +58,7 @@ struct moonbit_quickjs_context {
   moonbit_quickjs_host_callback_t *host_callbacks;
   int32_t host_callback_count;
   int32_t host_callback_capacity;
+  int32_t has_promise_intrinsic;
 };
 
 struct moonbit_quickjs_value {
