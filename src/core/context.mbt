@@ -679,3 +679,69 @@ pub fn Context::promise_result(self : Context, value : Value) -> Value {
 pub fn Context::detach_array_buffer(self : Context, value : Value) -> Unit {
   ignore(quickjs_value_detach_array_buffer(self, value))
 }
+
+///|
+/// Creates a pending JavaScript Promise along with its `(resolve, reject)`
+/// functions.
+///
+/// Requires the `promise` intrinsic to be enabled on this context. The caller
+/// owns all three returned `Value` handles `(promise, resolve, reject)` and
+/// must destroy each one when finished.
+///
+/// # Example
+/// ```mbt check
+/// test {
+///   let runtime = @core.Runtime::new()
+///   defer runtime.destroy()
+///   let context = runtime.new_context()
+///   defer context.destroy()
+///
+///   match context.new_promise_capability() {
+///     Ok((promise, resolve, reject)) => {
+///       defer promise.destroy()
+///       defer resolve.destroy()
+///       defer reject.destroy()
+///       let undef = context.undefined()
+///       defer undef.destroy()
+///       let answer = context.new_int32(42)
+///       defer answer.destroy()
+///       match resolve.try_call(context, undef, [answer]) {
+///         Ok(v) => v.destroy()
+///         Err(err) => fail(err.message())
+///       }
+///       let settled = promise.promise_result(context)
+///       defer settled.destroy()
+///       inspect(settled.to_int32(context), content="42")
+///     }
+///     Err(err) => fail(err.message())
+///   }
+/// }
+/// ```
+pub fn Context::new_promise_capability(
+  self : Context,
+) -> Result[(Value, Value, Value), QuickJsError] {
+  let tuple = quickjs_context_new_promise_capability(self)
+  defer tuple.destroy()
+  if tuple.is_exception() {
+    return Err(error_from_context(self))
+  }
+  let promise = tuple.get_index(self, 0)
+  let resolve = tuple.get_index(self, 1)
+  let reject = tuple.get_index(self, 2)
+  Ok((promise, resolve, reject))
+}
+
+///|
+/// Creates a JavaScript `Error` object with the given message.
+pub fn Context::new_error(self : Context, message : String) -> Value {
+  let msg_bytes = @ffi.to_cstr(message)
+  quickjs_context_new_error(self, msg_bytes, cstr_len(msg_bytes))
+}
+
+///|
+/// Throws a JavaScript `Error` on this context and returns the QuickJS
+/// exception sentinel value.
+pub fn Context::throw_error(self : Context, message : String) -> Value {
+  let msg_bytes = @ffi.to_cstr(message)
+  quickjs_context_throw_error(self, msg_bytes, cstr_len(msg_bytes))
+}

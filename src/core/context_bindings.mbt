@@ -212,3 +212,28 @@ extern "C" fn quickjs_value_detach_array_buffer(
   context : Context,
   value : Value,
 ) -> Int32 = "moonbit_quickjs_value_detach_array_buffer"
+
+///|
+/// Creates a Promise capability tuple `[promise, resolve, reject]`.
+#borrow(context)
+extern "C" fn quickjs_context_new_promise_capability(
+  context : Context,
+) -> Value = "moonbit_quickjs_context_new_promise_capability"
+
+///|
+/// Creates a JavaScript `Error` value with the given message.
+#borrow(context, message)
+extern "C" fn quickjs_context_new_error(
+  context : Context,
+  message : Bytes,
+  message_len : Int32,
+) -> Value = "moonbit_quickjs_context_new_error"
+
+///|
+/// Throws a JavaScript `Error` with the given message and returns `JS_EXCEPTION`.
+#borrow(context, message)
+extern "C" fn quickjs_context_throw_error(
+  context : Context,
+  message : Bytes,
+  message_len : Int32,
+) -> Value = "moonbit_quickjs_context_throw_error"
