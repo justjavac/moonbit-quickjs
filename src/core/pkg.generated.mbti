@@ -30,15 +30,19 @@ pub let promise_state_rejected : Int32
 #external
 pub type Context
 pub fn Context::add_intrinsic(Self, String) -> Bool
+pub fn Context::compile(Self, String, filename? : String, is_module? : Bool) -> Result[Bytes, QuickJsError]
 pub fn Context::define_host_function(Self, String, (String, String) -> String) -> Bool
 pub fn Context::destroy(Self) -> Unit
 pub fn Context::detach_array_buffer(Self, Value) -> Unit
 pub fn Context::eval(Self, String, filename? : String, flags? : Int32) -> Value
+pub fn Context::eval_bytecode(Self, Bytes, rom_data? : Bool) -> Result[Value, QuickJsError]
 pub fn Context::eval_checked(Self, String, options? : EvalOptions) -> Result[Value, QuickJsError]
+pub fn Context::eval_function(Self, Value) -> Result[Value, QuickJsError]
 pub fn Context::exception_message(Self) -> String
 pub fn Context::get_exception(Self) -> Value
 pub fn Context::global_object(Self) -> Value
 pub fn Context::json_stringify(Self, Value) -> Value
+pub fn Context::module_namespace(Self, Value) -> Result[Value, QuickJsError]
 #deprecated
 pub fn Context::new(Runtime) -> Self
 pub fn Context::new_array(Self) -> Value
@@ -53,6 +57,7 @@ pub fn Context::parse_json(Self, String, filename? : String) -> Value
 pub fn Context::parse_json_checked(Self, String, filename? : String) -> Result[Value, QuickJsError]
 pub fn Context::promise_result(Self, Value) -> Value
 pub fn Context::promise_state(Self, Value) -> Int32
+pub fn Context::read_object_bytecode(Self, Bytes, rom_data? : Bool) -> Result[Value, QuickJsError]
 #deprecated
 pub fn Context::to_bool(Self, Value) -> Bool
 #deprecated
@@ -64,6 +69,7 @@ pub fn Context::to_string_lossy(Self, Value) -> String
 pub fn Context::try_to_string(Self, Value) -> Result[String, QuickJsError]
 pub fn Context::undefined(Self) -> Value
 pub fn[T] Context::with_eval(Self, String, (Value) -> T, filename? : String, flags? : Int32) -> T
+pub fn Context::write_object_bytecode(Self, Value) -> Result[Bytes, QuickJsError]
 
 pub struct EvalOptions {
   filename : String
@@ -99,6 +105,7 @@ pub fn Runtime::new_context(Self) -> Context
 pub fn Runtime::new_context_with_intrinsics(Self, Array[String]) -> Result[Context, QuickJsError]
 pub fn Runtime::run_gc(Self) -> Unit
 pub fn[T] Runtime::scope((Self) -> T) -> T
+pub fn Runtime::set_bytecode_module_loader(Self, (String) -> Bytes?, rom_data? : Bool) -> Bool
 pub fn Runtime::set_can_block(Self, Bool) -> Unit
 pub fn Runtime::set_gc_threshold(Self, UInt64) -> Unit
 pub fn Runtime::set_info(Self, String) -> Unit

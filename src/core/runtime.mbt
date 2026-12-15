@@ -343,3 +343,36 @@ pub fn Runtime::enable_fs_module_loader(
 pub fn Runtime::disable_module_loader(self : Runtime) -> Unit {
   ignore(quickjs_runtime_disable_module_loader(self))
 }
+
+///|
+/// Installs a MoonBit function as a precompiled bytecode loader for ES modules.
+///
+/// Relative specifiers (`./` and `../`) are normalized against the importing
+/// module's POSIX path while bare specifiers are passed verbatim. Returning
+/// `None` (or empty `Bytes`) surfaces as a QuickJS `ReferenceError` at the
+/// `import` site. When `rom_data` is `true`, QuickJS reads bytecode in-place
+/// via `JS_READ_OBJ_ROM_DATA` and the runtime pins the returned `Bytes` buffers
+/// until `Runtime::destroy()`.
+pub fn Runtime::set_bytecode_module_loader(
+  self : Runtime,
+  loader : (String) -> Bytes?,
+  rom_data~ : Bool = false,
+) -> Bool {
+  let adapted : (Bytes) -> Bytes = fn(name) {
+    match loader(@ffi.from_cstr(name)) {
+      Some(bytecode) => bytecode
+      None => b""
+    }
+  }
+  quickjs_runtime_set_bytecode_module_loader(
+    self,
+    fn(handler, name) { handler(name) },
+    adapted,
+    if rom_data {
+      1
+    } else {
+      0
+    },
+  ) ==
+  0
+}

@@ -133,3 +133,13 @@ extern "C" fn quickjs_runtime_enable_fs_module_loader(
 /// Removes any registered ES module loader from this runtime.
 #borrow(runtime)
 extern "C" fn quickjs_runtime_disable_module_loader(runtime : Runtime) -> Int32 = "moonbit_quickjs_runtime_disable_module_loader"
+
+///|
+/// Installs a MoonBit-backed bytecode loader for ES modules.
+#borrow(runtime, dispatch, handler)
+extern "C" fn quickjs_runtime_set_bytecode_module_loader(
+  runtime : Runtime,
+  dispatch : FuncRef[((Bytes) -> Bytes, Bytes) -> Bytes],
+  handler : (Bytes) -> Bytes,
+  rom_data : Int32,
+) -> Int32 = "moonbit_quickjs_runtime_set_bytecode_module_loader"

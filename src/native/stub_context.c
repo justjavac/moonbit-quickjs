@@ -16,6 +16,11 @@ void moonbit_quickjs_context_finalize(void *self) {
   context->host_callback_count = 0;
   context->host_callback_capacity = 0;
 
+  free(context->module_states);
+  context->module_states = NULL;
+  context->module_state_count = 0;
+  context->module_state_capacity = 0;
+
   if (context->owns_context && context->context != NULL &&
       context->runtime_owner != NULL &&
       context->runtime_owner->runtime != NULL) {
@@ -51,6 +56,9 @@ moonbit_quickjs_context_t *moonbit_quickjs_make_context(
   wrapped->host_callbacks = NULL;
   wrapped->host_callback_count = 0;
   wrapped->host_callback_capacity = 0;
+  wrapped->module_states = NULL;
+  wrapped->module_state_count = 0;
+  wrapped->module_state_capacity = 0;
   moonbit_incref(runtime_owner);
   JS_SetContextOpaque(context, wrapped);
   return wrapped;
@@ -287,4 +295,420 @@ MOONBIT_FFI_EXPORT moonbit_quickjs_value_t *moonbit_quickjs_context_json_stringi
     JS_UNDEFINED
   );
   return moonbit_quickjs_make_value(stringified, context->runtime_owner);
+}
+
+static uint8_t moonbit_quickjs_get_module_state(
+  moonbit_quickjs_context_t *owner,
+  JSModuleDef *module
+) {
+  int32_t index;
+
+  if (owner == NULL || module == NULL) {
+    return 0;
+  }
+  for (index = 0; index < owner->module_state_count; index++) {
+    if (owner->module_states[index].module == module) {
+      return owner->module_states[index].state;
+    }
+  }
+  return 0;
+}
+
+static void moonbit_quickjs_set_module_state(
+  moonbit_quickjs_context_t *owner,
+  JSModuleDef *module,
+  uint8_t state
+) {
+  int32_t index;
+
+  if (owner == NULL || module == NULL) {
+    return;
+  }
+  for (index = 0; index < owner->module_state_count; index++) {
+    if (owner->module_states[index].module == module) {
+      owner->module_states[index].state = state;
+      return;
+    }
+  }
+  if (owner->module_state_count == owner->module_state_capacity) {
+    int32_t next_cap;
+    moonbit_quickjs_module_state_t *grown;
+    if (owner->module_state_capacity > INT32_MAX / 2) {
+      return;
+    }
+    next_cap = owner->module_state_capacity == 0
+      ? 8
+      : owner->module_state_capacity * 2;
+    grown = realloc(
+      owner->module_states,
+      (size_t)next_cap * sizeof(moonbit_quickjs_module_state_t)
+    );
+    if (grown == NULL) {
+      return;
+    }
+    owner->module_states = grown;
+    owner->module_state_capacity = next_cap;
+  }
+  owner->module_states[owner->module_state_count].module = module;
+  owner->module_states[owner->module_state_count].state = state;
+  owner->module_state_count++;
+}
+
+static void moonbit_quickjs_rethrow_from_context(
+  JSContext *dst,
+  JSContext *src,
+  const char *fallback
+) {
+  JSValue exc = JS_GetException(src);
+  const char *name_str = NULL;
+  const char *msg_str = NULL;
+  JSValue name_val = JS_UNDEFINED;
+  JSValue msg_val = JS_UNDEFINED;
+
+  if (JS_IsError(src, exc)) {
+    name_val = JS_GetPropertyStr(src, exc, "name");
+    msg_val = JS_GetPropertyStr(src, exc, "message");
+    if (!JS_IsException(name_val) && !JS_IsUndefined(name_val)) {
+      name_str = JS_ToCString(src, name_val);
+    } else if (JS_IsException(name_val)) {
+      JS_FreeValue(src, JS_GetException(src));
+    }
+    if (!JS_IsException(msg_val) && !JS_IsUndefined(msg_val)) {
+      msg_str = JS_ToCString(src, msg_val);
+    } else if (JS_IsException(msg_val)) {
+      JS_FreeValue(src, JS_GetException(src));
+    }
+  }
+
+  if (msg_str == NULL) {
+    msg_str = JS_ToCString(src, exc);
+  }
+  {
+    const char *text = msg_str != NULL ? msg_str : fallback;
+    if (name_str != NULL && strcmp(name_str, "SyntaxError") == 0) {
+      JS_ThrowSyntaxError(dst, "%s", text);
+    } else if (name_str != NULL && strcmp(name_str, "TypeError") == 0) {
+      JS_ThrowTypeError(dst, "%s", text);
+    } else if (name_str != NULL && strcmp(name_str, "RangeError") == 0) {
+      JS_ThrowRangeError(dst, "%s", text);
+    } else if (name_str != NULL && strcmp(name_str, "ReferenceError") == 0) {
+      JS_ThrowReferenceError(dst, "%s", text);
+    } else if (name_str != NULL && strcmp(name_str, "InternalError") == 0) {
+      JS_ThrowInternalError(dst, "%s", text);
+    } else {
+      JSValue err = JS_NewError(dst);
+      if (!JS_IsException(err)) {
+        JSValue js_msg = JS_NewString(dst, text);
+        if (JS_IsException(js_msg) ||
+            JS_DefinePropertyValueStr(
+              dst,
+              err,
+              "message",
+              js_msg,
+              JS_PROP_WRITABLE | JS_PROP_CONFIGURABLE
+            ) < 0) {
+          JS_FreeValue(dst, err);
+        } else {
+          JS_Throw(dst, err);
+        }
+      }
+    }
+  }
+
+  if (name_str != NULL) {
+    JS_FreeCString(src, name_str);
+  }
+  if (msg_str != NULL) {
+    JS_FreeCString(src, msg_str);
+  }
+  JS_FreeValue(src, name_val);
+  JS_FreeValue(src, msg_val);
+  JS_FreeValue(src, exc);
+}
+
+static int moonbit_quickjs_compile_stub_init(JSContext *ctx, JSModuleDef *m) {
+  (void)ctx;
+  (void)m;
+  return 0;
+}
+
+static JSModuleDef *moonbit_quickjs_compile_stub_loader(
+  JSContext *ctx,
+  const char *module_name,
+  void *opaque
+) {
+  (void)opaque;
+  return JS_NewCModule(ctx, module_name, moonbit_quickjs_compile_stub_init);
+}
+
+MOONBIT_FFI_EXPORT moonbit_bytes_t moonbit_quickjs_context_compile_bytecode(
+  moonbit_quickjs_context_t *context,
+  const char *code,
+  int32_t code_len,
+  const char *filename,
+  int32_t is_module,
+  int32_t *out_len
+) {
+  JSContext *ctx = moonbit_quickjs_require_context(context);
+  JSRuntime *tmp_rt = NULL;
+  JSContext *compile_ctx = ctx;
+  JSValue compiled;
+  int eval_flags;
+  size_t len = 0;
+  uint8_t *buf;
+  moonbit_bytes_t bytes;
+
+  if (is_module != 0) {
+    /* QuickJS eagerly calls js_resolve_module even under
+     * JS_EVAL_FLAG_COMPILE_ONLY, so compile modules inside an isolated
+     * runtime with a stub module loader that lets arbitrary import graphs
+     * (including forward, virtual, and circular imports) compile cleanly. */
+    tmp_rt = JS_NewRuntime();
+    if (tmp_rt == NULL) {
+      JS_ThrowOutOfMemory(ctx);
+      *out_len = -1;
+      return moonbit_make_bytes_raw(0);
+    }
+    JS_SetStripInfo(tmp_rt, JS_GetStripInfo(JS_GetRuntime(ctx)));
+    JS_SetModuleLoaderFunc(
+      tmp_rt,
+      NULL,
+      moonbit_quickjs_compile_stub_loader,
+      NULL
+    );
+    compile_ctx = JS_NewContext(tmp_rt);
+    if (compile_ctx == NULL) {
+      JS_FreeRuntime(tmp_rt);
+      JS_ThrowOutOfMemory(ctx);
+      *out_len = -1;
+      return moonbit_make_bytes_raw(0);
+    }
+    eval_flags = JS_EVAL_TYPE_MODULE | JS_EVAL_FLAG_COMPILE_ONLY;
+  } else {
+    eval_flags = JS_EVAL_TYPE_GLOBAL | JS_EVAL_FLAG_COMPILE_ONLY;
+  }
+
+  compiled = JS_Eval(
+    compile_ctx,
+    code != NULL ? code : "",
+    code_len > 0 ? (size_t)code_len : 0,
+    filename != NULL ? filename : "<eval>",
+    eval_flags
+  );
+  if (JS_IsException(compiled)) {
+    if (tmp_rt != NULL) {
+      moonbit_quickjs_rethrow_from_context(
+        ctx,
+        compile_ctx,
+        "module compile error"
+      );
+      JS_FreeContext(compile_ctx);
+      JS_FreeRuntime(tmp_rt);
+    }
+    *out_len = -1;
+    return moonbit_make_bytes_raw(0);
+  }
+
+  buf = JS_WriteObject(compile_ctx, &len, compiled, JS_WRITE_OBJ_BYTECODE);
+  JS_FreeValue(compile_ctx, compiled);
+  if (buf == NULL) {
+    if (tmp_rt != NULL) {
+      moonbit_quickjs_rethrow_from_context(
+        ctx,
+        compile_ctx,
+        "bytecode serialization failed"
+      );
+      JS_FreeContext(compile_ctx);
+      JS_FreeRuntime(tmp_rt);
+    }
+    *out_len = -1;
+    return moonbit_make_bytes_raw(0);
+  }
+  if (len > (size_t)INT32_MAX) {
+    js_free(compile_ctx, buf);
+    if (tmp_rt != NULL) {
+      JS_FreeContext(compile_ctx);
+      JS_FreeRuntime(tmp_rt);
+    }
+    JS_ThrowRangeError(ctx, "bytecode exceeds maximum MoonBit Bytes length");
+    *out_len = -1;
+    return moonbit_make_bytes_raw(0);
+  }
+
+  bytes = moonbit_make_bytes_raw((int32_t)len);
+  if (len != 0) {
+    memcpy(bytes, buf, len);
+  }
+  js_free(compile_ctx, buf);
+  if (tmp_rt != NULL) {
+    JS_FreeContext(compile_ctx);
+    JS_FreeRuntime(tmp_rt);
+  }
+  *out_len = (int32_t)len;
+  return bytes;
+}
+
+MOONBIT_FFI_EXPORT moonbit_bytes_t moonbit_quickjs_context_write_object_bytecode(
+  moonbit_quickjs_context_t *context,
+  moonbit_quickjs_value_t *value,
+  int32_t *out_len
+) {
+  JSContext *ctx = moonbit_quickjs_require_context(context);
+  JSValueConst raw = moonbit_quickjs_require_value(value);
+  size_t len = 0;
+  uint8_t *buf;
+  moonbit_bytes_t bytes;
+
+  if (value->runtime_owner != context->runtime_owner) {
+    JS_ThrowTypeError(ctx, "Value belongs to a different Runtime");
+    *out_len = -1;
+    return moonbit_make_bytes_raw(0);
+  }
+  buf = JS_WriteObject(ctx, &len, raw, JS_WRITE_OBJ_BYTECODE);
+  if (buf == NULL) {
+    *out_len = -1;
+    return moonbit_make_bytes_raw(0);
+  }
+  if (len > (size_t)INT32_MAX) {
+    js_free(ctx, buf);
+    JS_ThrowRangeError(ctx, "bytecode exceeds maximum MoonBit Bytes length");
+    *out_len = -1;
+    return moonbit_make_bytes_raw(0);
+  }
+  bytes = moonbit_make_bytes_raw((int32_t)len);
+  if (len != 0) {
+    memcpy(bytes, buf, len);
+  }
+  js_free(ctx, buf);
+  *out_len = (int32_t)len;
+  return bytes;
+}
+
+MOONBIT_FFI_EXPORT moonbit_quickjs_value_t *
+moonbit_quickjs_context_read_object_bytecode(
+  moonbit_quickjs_context_t *context,
+  moonbit_bytes_t bytecode,
+  int32_t bytecode_len,
+  int32_t rom_data
+) {
+  JSContext *ctx = moonbit_quickjs_require_context(context);
+  int flags = JS_READ_OBJ_BYTECODE;
+  int pinned = 0;
+  JSValue value;
+
+  if (bytecode == NULL || bytecode_len <= 0) {
+    JS_ThrowSyntaxError(ctx, "empty bytecode buffer");
+    return moonbit_quickjs_make_value(JS_EXCEPTION, context->runtime_owner);
+  }
+  if (rom_data != 0) {
+    if (moonbit_quickjs_runtime_pin_rom_buffer(
+          context->runtime_owner,
+          bytecode
+        ) < 0) {
+      JS_ThrowOutOfMemory(ctx);
+      return moonbit_quickjs_make_value(JS_EXCEPTION, context->runtime_owner);
+    }
+    pinned = 1;
+    flags |= JS_READ_OBJ_ROM_DATA;
+  }
+  value = JS_ReadObject(
+    ctx,
+    (const uint8_t *)bytecode,
+    (size_t)bytecode_len,
+    flags
+  );
+  if (JS_IsException(value) && pinned &&
+      context->runtime_owner->rom_buffer_count > 0) {
+    moonbit_decref(
+      context->runtime_owner->rom_buffers
+        [--context->runtime_owner->rom_buffer_count]
+    );
+  }
+  return moonbit_quickjs_make_value(value, context->runtime_owner);
+}
+
+MOONBIT_FFI_EXPORT moonbit_quickjs_value_t *moonbit_quickjs_context_eval_function(
+  moonbit_quickjs_context_t *context,
+  moonbit_quickjs_value_t *func_obj
+) {
+  JSContext *ctx = moonbit_quickjs_require_context(context);
+  moonbit_quickjs_context_t *owner = JS_GetContextOpaque(ctx);
+  JSValueConst raw = moonbit_quickjs_require_value(func_obj);
+  JSModuleDef *module = NULL;
+  JSValue value;
+
+  if (func_obj->runtime_owner != context->runtime_owner) {
+    JS_ThrowTypeError(ctx, "Value belongs to a different Runtime");
+    return moonbit_quickjs_make_value(JS_EXCEPTION, context->runtime_owner);
+  }
+  if (JS_VALUE_GET_TAG(raw) == JS_TAG_MODULE) {
+    module = (JSModuleDef *)JS_VALUE_GET_PTR(raw);
+    if (moonbit_quickjs_get_module_state(owner, module) ==
+        MOONBIT_QUICKJS_MODULE_FAILED) {
+      JS_ThrowTypeError(
+        ctx,
+        "ES module failed to resolve or link and cannot be re-evaluated"
+      );
+      return moonbit_quickjs_make_value(JS_EXCEPTION, context->runtime_owner);
+    }
+    if (JS_ResolveModule(ctx, raw) < 0) {
+      moonbit_quickjs_set_module_state(
+        owner,
+        module,
+        MOONBIT_QUICKJS_MODULE_FAILED
+      );
+      return moonbit_quickjs_make_value(JS_EXCEPTION, context->runtime_owner);
+    }
+    if (moonbit_quickjs_set_import_meta(ctx, raw, 1) < 0) {
+      moonbit_quickjs_set_module_state(
+        owner,
+        module,
+        MOONBIT_QUICKJS_MODULE_FAILED
+      );
+      return moonbit_quickjs_make_value(JS_EXCEPTION, context->runtime_owner);
+    }
+  }
+  /* JS_EvalFunction consumes its argument, so duplicate first to keep the
+   * caller's MoonBit Value handle valid (e.g., for module_namespace()). */
+  value = JS_EvalFunction(ctx, JS_DupValue(ctx, raw));
+  if (module != NULL) {
+    moonbit_quickjs_set_module_state(
+      owner,
+      module,
+      JS_IsException(value)
+        ? MOONBIT_QUICKJS_MODULE_FAILED
+        : MOONBIT_QUICKJS_MODULE_EVALUATED
+    );
+  }
+  return moonbit_quickjs_make_value(value, context->runtime_owner);
+}
+
+MOONBIT_FFI_EXPORT moonbit_quickjs_value_t *
+moonbit_quickjs_context_module_namespace(
+  moonbit_quickjs_context_t *context,
+  moonbit_quickjs_value_t *module_value
+) {
+  JSContext *ctx = moonbit_quickjs_require_context(context);
+  moonbit_quickjs_context_t *owner = JS_GetContextOpaque(ctx);
+  JSValueConst raw = moonbit_quickjs_require_value(module_value);
+  JSModuleDef *module;
+
+  if (module_value->runtime_owner != context->runtime_owner) {
+    JS_ThrowTypeError(ctx, "Value belongs to a different Runtime");
+    return moonbit_quickjs_make_value(JS_EXCEPTION, context->runtime_owner);
+  }
+  if (JS_VALUE_GET_TAG(raw) != JS_TAG_MODULE) {
+    JS_ThrowTypeError(ctx, "value is not an ES module");
+    return moonbit_quickjs_make_value(JS_EXCEPTION, context->runtime_owner);
+  }
+  module = (JSModuleDef *)JS_VALUE_GET_PTR(raw);
+  if (moonbit_quickjs_get_module_state(owner, module) !=
+      MOONBIT_QUICKJS_MODULE_EVALUATED) {
+    JS_ThrowTypeError(ctx, "ES module has not been evaluated");
+    return moonbit_quickjs_make_value(JS_EXCEPTION, context->runtime_owner);
+  }
+  return moonbit_quickjs_make_value(
+    JS_GetModuleNamespace(ctx, module),
+    context->runtime_owner
+  );
 }
