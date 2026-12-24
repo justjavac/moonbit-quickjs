@@ -43,10 +43,12 @@ pub type Runtime
 ///   let context = runtime.new_context()
 ///   defer context.destroy()
 ///
-///   assert_true(context.define_host_function("stop", (_, _) => {
-///     flag.set(true)
-///     "true"
-///   }))
+///   assert_true(
+///     context.define_host_function("stop", (_, _) => {
+///       flag.set(true)
+///       "true"
+///     }),
+///   )
 ///   let value = context.eval("stop(); while (true) {}")
 ///   defer value.destroy()
 ///   assert_true(value.is_exception())

@@ -41,20 +41,23 @@ pub fn InterruptFlag::set(self : InterruptFlag, value : Bool) -> Unit {
 /// test {
 ///   let runtime = @core.Runtime::new()
 ///   defer runtime.destroy()
-///   assert_true(runtime.set_module_loader(name => {
-///     if name == "answer" {
-///       Some("export const answer = 42;")
-///     } else {
-///       None
-///     }
-///   }))
+///   assert_true(
+///     runtime.set_module_loader(name => {
+///       if name == "answer" {
+///         Some("export const answer = 42;")
+///       } else {
+///         None
+///       }
+///     }),
+///   )
 ///   let context = runtime.new_context()
 ///   defer context.destroy()
 ///
-///   match context.eval_checked(
-///     "import { answer } from 'answer'; answer",
-///     options=@core.EvalOptions::for_module(),
-///   ) {
+///   match
+///     context.eval_checked(
+///       "import { answer } from 'answer'; answer",
+///       options=@core.EvalOptions::for_module(),
+///     ) {
 ///     Ok(promise) => {
 ///       defer promise.destroy()
 ///       while runtime.is_job_pending() {
@@ -112,11 +115,11 @@ pub fn Runtime::clear_interrupt(self : Runtime) -> Unit {
 /// # Example
 /// ```mbt check
 /// test {
-///   let answer = @core.Runtime::scope(runtime =>
-///     runtime.with_context(context =>
+///   let answer = @core.Runtime::scope(runtime => {
+///     runtime.with_context(context => {
 ///       context.with_eval("40 + 2", value => value.to_int32(context))
-///     )
-///   )
+///     })
+///   })
 ///   inspect(answer, content="42")
 /// }
 /// ```
@@ -137,9 +140,9 @@ pub fn[T] Runtime::scope(f : (Runtime) -> T) -> T {
 /// test {
 ///   let runtime = @core.Runtime::new()
 ///   defer runtime.destroy()
-///   let answer = runtime.with_context(context =>
+///   let answer = runtime.with_context(context => {
 ///     context.with_eval("6 * 7", value => value.to_int32(context))
-///   )
+///   })
 ///   inspect(answer, content="42")
 /// }
 /// ```
