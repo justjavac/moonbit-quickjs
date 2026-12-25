@@ -133,3 +133,28 @@ extern "C" fn quickjs_runtime_enable_fs_module_loader(
 /// Removes any registered ES module loader from this runtime.
 #borrow(runtime)
 extern "C" fn quickjs_runtime_disable_module_loader(runtime : Runtime) -> Int32 = "moonbit_quickjs_runtime_disable_module_loader"
+
+///|
+/// Sets a monotonic wall-clock timeout in milliseconds on an interrupt flag.
+#borrow(flag)
+extern "C" fn quickjs_interrupt_flag_set_timeout_ms(
+  flag : InterruptFlag,
+  timeout_ms : UInt64,
+) -> Int32 = "moonbit_quickjs_interrupt_flag_set_timeout_ms"
+
+///|
+/// Clears any active wall-clock timeout on an interrupt flag.
+#borrow(flag)
+extern "C" fn quickjs_interrupt_flag_clear_timeout(
+  flag : InterruptFlag,
+) -> Int32 = "moonbit_quickjs_interrupt_flag_clear_timeout"
+
+///|
+/// Reports whether the interrupt flag tripped due to its wall-clock deadline.
+#borrow(flag)
+extern "C" fn quickjs_interrupt_flag_is_timed_out(flag : InterruptFlag) -> Bool = "moonbit_quickjs_interrupt_flag_is_timed_out"
+
+///|
+/// Resets the manual flag, wall-clock deadline, and timeout state.
+#borrow(flag)
+extern "C" fn quickjs_interrupt_flag_reset(flag : InterruptFlag) -> Int32 = "moonbit_quickjs_interrupt_flag_reset"

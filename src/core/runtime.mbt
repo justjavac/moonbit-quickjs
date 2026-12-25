@@ -20,12 +20,69 @@ pub fn InterruptFlag::new() -> InterruptFlag {
 }
 
 ///|
-/// Sets or clears the interrupt flag.
+/// Sets or clears the manual interrupt flag.
 ///
 /// Setting it to `true` aborts the current JavaScript execution with an
-/// "interrupted" error. Clearing it makes the runtime reusable for later work.
+/// "interrupted" error. Clearing it leaves any armed wall-clock timeout
+/// untouched; call `InterruptFlag::clear_timeout()` or `InterruptFlag::reset()`
+/// to clear a wall-clock deadline as well.
 pub fn InterruptFlag::set(self : InterruptFlag, value : Bool) -> Unit {
   quickjs_interrupt_flag_set(self, value)
+}
+
+///|
+/// Arms a monotonic wall-clock timeout in milliseconds on this interrupt flag.
+///
+/// Once the deadline expires while JavaScript is executing, QuickJS aborts the
+/// script with an "interrupted" error even on a single-threaded event loop, and
+/// `InterruptFlag::is_timed_out()` reports `true`. The deadline persists across
+/// evaluations until cleared with `InterruptFlag::clear_timeout()`,
+/// `InterruptFlag::reset()`, or `set_timeout_ms(0UL)`. Passing `0` clears the
+/// timeout without touching the manual boolean flag.
+///
+/// # Example
+/// ```mbt check
+/// test {
+///   let runtime = @core.Runtime::new()
+///   defer runtime.destroy()
+///   let flag = @core.InterruptFlag::new()
+///   runtime.set_interrupt(flag)
+///   let context = runtime.new_context()
+///   defer context.destroy()
+///
+///   flag.set_timeout_ms(2000UL)
+///   let value = context.eval("20 + 22")
+///   defer value.destroy()
+///   inspect(value.to_int32(context), content="42")
+///   assert_false(flag.is_timed_out())
+///   flag.clear_timeout()
+///   flag.reset()
+/// }
+/// ```
+pub fn InterruptFlag::set_timeout_ms(
+  self : InterruptFlag,
+  timeout_ms : UInt64,
+) -> Unit {
+  ignore(quickjs_interrupt_flag_set_timeout_ms(self, timeout_ms))
+}
+
+///|
+/// Clears any active wall-clock timeout and timeout flag on this interrupt flag.
+pub fn InterruptFlag::clear_timeout(self : InterruptFlag) -> Unit {
+  ignore(quickjs_interrupt_flag_clear_timeout(self))
+}
+
+///|
+/// Reports whether this interrupt flag tripped because its wall-clock timeout expired.
+pub fn InterruptFlag::is_timed_out(self : InterruptFlag) -> Bool {
+  quickjs_interrupt_flag_is_timed_out(self)
+}
+
+///|
+/// Clears the manual flag, wall-clock timeout, and timeout status so the flag
+/// can be reused for the next request or execution slice.
+pub fn InterruptFlag::reset(self : InterruptFlag) -> Unit {
+  ignore(quickjs_interrupt_flag_reset(self))
 }
 
 ///|
