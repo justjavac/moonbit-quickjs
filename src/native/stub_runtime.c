@@ -251,6 +251,7 @@ moonbit_quickjs_runtime_take_job_context(
   alias->host_callbacks = NULL;
   alias->host_callback_count = 0;
   alias->host_callback_capacity = 0;
+  alias->has_promise_intrinsic = source->has_promise_intrinsic;
   moonbit_incref(alias->runtime_owner);
 
   moonbit_decref(source);

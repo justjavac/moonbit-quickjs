@@ -51,6 +51,7 @@ moonbit_quickjs_context_t *moonbit_quickjs_make_context(
   wrapped->host_callbacks = NULL;
   wrapped->host_callback_count = 0;
   wrapped->host_callback_capacity = 0;
+  wrapped->has_promise_intrinsic = 0;
   moonbit_incref(runtime_owner);
   JS_SetContextOpaque(context, wrapped);
   return wrapped;
@@ -60,7 +61,12 @@ MOONBIT_FFI_EXPORT moonbit_quickjs_context_t *moonbit_quickjs_context_new(
   moonbit_quickjs_runtime_t *runtime
 ) {
   JSRuntime *rt = moonbit_quickjs_require_runtime(runtime);
-  return moonbit_quickjs_make_context(JS_NewContext(rt), runtime);
+  moonbit_quickjs_context_t *wrapped = moonbit_quickjs_make_context(
+    JS_NewContext(rt),
+    runtime
+  );
+  wrapped->has_promise_intrinsic = 1;
+  return wrapped;
 }
 
 MOONBIT_FFI_EXPORT moonbit_quickjs_context_t *moonbit_quickjs_context_new_raw(
@@ -120,7 +126,15 @@ MOONBIT_FFI_EXPORT int32_t moonbit_quickjs_context_add_intrinsic(
     return JS_AddIntrinsicTypedArrays(ctx);
   }
   if (moonbit_quickjs_name_is(name, len, "promise")) {
-    return JS_AddIntrinsicPromise(ctx);
+    int status = JS_AddIntrinsicPromise(ctx);
+    if (status == 0) {
+      moonbit_quickjs_context_t *owner = JS_GetContextOpaque(ctx);
+      if (owner != NULL && owner->magic == MOONBIT_QUICKJS_CONTEXT_MAGIC) {
+        owner->has_promise_intrinsic = 1;
+      }
+      context->has_promise_intrinsic = 1;
+    }
+    return status;
   }
   if (moonbit_quickjs_name_is(name, len, "weak_ref")) {
     return JS_AddIntrinsicWeakRef(ctx);
@@ -287,4 +301,112 @@ MOONBIT_FFI_EXPORT moonbit_quickjs_value_t *moonbit_quickjs_context_json_stringi
     JS_UNDEFINED
   );
   return moonbit_quickjs_make_value(stringified, context->runtime_owner);
+}
+
+MOONBIT_FFI_EXPORT moonbit_quickjs_value_t *
+moonbit_quickjs_context_new_promise_capability(
+  moonbit_quickjs_context_t *context
+) {
+  JSContext *ctx = moonbit_quickjs_require_context(context);
+  moonbit_quickjs_context_t *owner = JS_GetContextOpaque(ctx);
+  JSValue resolving_funcs[2];
+  JSValue promise;
+  JSValue tuple;
+
+  if ((owner == NULL || owner->magic != MOONBIT_QUICKJS_CONTEXT_MAGIC ||
+       !owner->has_promise_intrinsic) &&
+      !context->has_promise_intrinsic) {
+    JS_ThrowTypeError(ctx, "Promise intrinsic is not enabled on this context");
+    return moonbit_quickjs_make_value(JS_EXCEPTION, context->runtime_owner);
+  }
+
+  resolving_funcs[0] = JS_UNDEFINED;
+  resolving_funcs[1] = JS_UNDEFINED;
+  promise = JS_NewPromiseCapability(ctx, resolving_funcs);
+  if (JS_IsException(promise)) {
+    return moonbit_quickjs_make_value(promise, context->runtime_owner);
+  }
+  tuple = JS_NewArray(ctx);
+  if (JS_IsException(tuple)) {
+    JS_FreeValue(ctx, promise);
+    JS_FreeValue(ctx, resolving_funcs[0]);
+    JS_FreeValue(ctx, resolving_funcs[1]);
+    return moonbit_quickjs_make_value(tuple, context->runtime_owner);
+  }
+  if (JS_SetPropertyUint32(ctx, tuple, 0, promise) < 0) {
+    JS_FreeValue(ctx, resolving_funcs[0]);
+    JS_FreeValue(ctx, resolving_funcs[1]);
+    JS_FreeValue(ctx, tuple);
+    return moonbit_quickjs_make_value(JS_EXCEPTION, context->runtime_owner);
+  }
+  if (JS_SetPropertyUint32(ctx, tuple, 1, resolving_funcs[0]) < 0) {
+    JS_FreeValue(ctx, resolving_funcs[1]);
+    JS_FreeValue(ctx, tuple);
+    return moonbit_quickjs_make_value(JS_EXCEPTION, context->runtime_owner);
+  }
+  if (JS_SetPropertyUint32(ctx, tuple, 2, resolving_funcs[1]) < 0) {
+    JS_FreeValue(ctx, tuple);
+    return moonbit_quickjs_make_value(JS_EXCEPTION, context->runtime_owner);
+  }
+  return moonbit_quickjs_make_value(tuple, context->runtime_owner);
+}
+
+static JSValue moonbit_quickjs_create_error(
+  JSContext *ctx,
+  const char *message,
+  int32_t message_len
+) {
+  JSValue err = JS_NewError(ctx);
+  JSValue msg;
+
+  if (JS_IsException(err)) {
+    return err;
+  }
+  msg = JS_NewStringLen(
+    ctx,
+    (message != NULL && message_len > 0) ? message : "",
+    (message != NULL && message_len > 0) ? (size_t)message_len : 0
+  );
+  if (JS_IsException(msg)) {
+    JS_FreeValue(ctx, err);
+    return msg;
+  }
+  if (JS_DefinePropertyValueStr(
+        ctx,
+        err,
+        "message",
+        msg,
+        JS_PROP_WRITABLE | JS_PROP_CONFIGURABLE
+      ) < 0) {
+    JS_FreeValue(ctx, err);
+    return JS_EXCEPTION;
+  }
+  return err;
+}
+
+MOONBIT_FFI_EXPORT moonbit_quickjs_value_t *moonbit_quickjs_context_new_error(
+  moonbit_quickjs_context_t *context,
+  const char *message,
+  int32_t message_len
+) {
+  JSContext *ctx = moonbit_quickjs_require_context(context);
+  JSValue err = moonbit_quickjs_create_error(ctx, message, message_len);
+  return moonbit_quickjs_make_value(err, context->runtime_owner);
+}
+
+MOONBIT_FFI_EXPORT moonbit_quickjs_value_t *moonbit_quickjs_context_throw_error(
+  moonbit_quickjs_context_t *context,
+  const char *message,
+  int32_t message_len
+) {
+  JSContext *ctx = moonbit_quickjs_require_context(context);
+  JSValue err = moonbit_quickjs_create_error(ctx, message, message_len);
+
+  if (JS_IsException(err)) {
+    return moonbit_quickjs_make_value(err, context->runtime_owner);
+  }
+  return moonbit_quickjs_make_value(
+    JS_Throw(ctx, err),
+    context->runtime_owner
+  );
 }

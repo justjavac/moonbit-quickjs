@@ -82,3 +82,32 @@ extern "C" fn quickjs_value_is_string(value : Value) -> Bool = "moonbit_quickjs_
 /// Checks whether the value is a JavaScript object.
 #borrow(value)
 extern "C" fn quickjs_value_is_object(value : Value) -> Bool = "moonbit_quickjs_value_is_object"
+
+///|
+/// Checks whether the value is a JavaScript function.
+#borrow(context, value)
+extern "C" fn quickjs_value_is_function(
+  context : Context,
+  value : Value,
+) -> Bool = "moonbit_quickjs_value_is_function"
+
+///|
+/// Checks whether the value is a JavaScript Array.
+#borrow(context, value)
+extern "C" fn quickjs_value_is_array(context : Context, value : Value) -> Bool = "moonbit_quickjs_value_is_array"
+
+///|
+/// Checks whether the value is a JavaScript Error instance.
+#borrow(context, value)
+extern "C" fn quickjs_value_is_error(context : Context, value : Value) -> Bool = "moonbit_quickjs_value_is_error"
+
+///|
+/// Invokes a JavaScript function value with `this_val` and `args`.
+#borrow(context, func, this_val, args)
+extern "C" fn quickjs_value_call(
+  context : Context,
+  func : Value,
+  this_val : Value,
+  argc : Int32,
+  args : FixedArray[Value],
+) -> Value = "moonbit_quickjs_value_call"

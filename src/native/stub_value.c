@@ -292,3 +292,130 @@ MOONBIT_FFI_EXPORT int32_t moonbit_quickjs_value_detach_array_buffer(
   JS_DetachArrayBuffer(ctx, moonbit_quickjs_require_value(value));
   return 0;
 }
+
+MOONBIT_FFI_EXPORT int32_t moonbit_quickjs_value_is_function(
+  moonbit_quickjs_context_t *context,
+  moonbit_quickjs_value_t *value
+) {
+  JSContext *ctx = moonbit_quickjs_require_context(context);
+  JSValueConst raw = moonbit_quickjs_require_value(value);
+
+  if (value->runtime_owner != context->runtime_owner) {
+    return 0;
+  }
+  return JS_IsFunction(ctx, raw) != 0;
+}
+
+MOONBIT_FFI_EXPORT int32_t moonbit_quickjs_value_is_array(
+  moonbit_quickjs_context_t *context,
+  moonbit_quickjs_value_t *value
+) {
+  JSContext *ctx = moonbit_quickjs_require_context(context);
+  JSValueConst raw = moonbit_quickjs_require_value(value);
+  int had_exc = 0;
+  JSValue saved_exc = JS_UNDEFINED;
+  int res;
+
+  if (value->runtime_owner != context->runtime_owner || !JS_IsObject(raw)) {
+    return 0;
+  }
+  had_exc = JS_HasException(ctx);
+  if (had_exc) {
+    saved_exc = JS_GetException(ctx);
+  }
+  res = JS_IsArray(ctx, raw);
+  if (res < 0 && JS_HasException(ctx)) {
+    JS_FreeValue(ctx, JS_GetException(ctx));
+  }
+  if (had_exc) {
+    JS_Throw(ctx, saved_exc);
+  }
+  return res > 0;
+}
+
+MOONBIT_FFI_EXPORT int32_t moonbit_quickjs_value_is_error(
+  moonbit_quickjs_context_t *context,
+  moonbit_quickjs_value_t *value
+) {
+  JSContext *ctx = moonbit_quickjs_require_context(context);
+  JSValueConst raw = moonbit_quickjs_require_value(value);
+
+  if (value->runtime_owner != context->runtime_owner) {
+    return 0;
+  }
+  return JS_IsError(ctx, raw) != 0;
+}
+
+MOONBIT_FFI_EXPORT moonbit_quickjs_value_t *moonbit_quickjs_value_call(
+  moonbit_quickjs_context_t *context,
+  moonbit_quickjs_value_t *func,
+  moonbit_quickjs_value_t *this_val,
+  int32_t argc,
+  moonbit_quickjs_value_t **argv
+) {
+  JSContext *ctx = moonbit_quickjs_require_context(context);
+  JSValueConst raw_fn = moonbit_quickjs_require_value(func);
+  JSValueConst raw_recv = moonbit_quickjs_require_value(this_val);
+  JSValue fn;
+  JSValue recv;
+  JSValue stack_argv[8];
+  JSValue *js_argv = NULL;
+  JSValue result;
+  int32_t i;
+
+  if (argc < 0 || (argc > 0 && argv == NULL)) {
+    JS_ThrowRangeError(ctx, "invalid argument list");
+    return moonbit_quickjs_make_value(JS_EXCEPTION, context->runtime_owner);
+  }
+  if (func->runtime_owner != context->runtime_owner ||
+      this_val->runtime_owner != context->runtime_owner) {
+    JS_ThrowTypeError(ctx, "Value belongs to a different Runtime");
+    return moonbit_quickjs_make_value(JS_EXCEPTION, context->runtime_owner);
+  }
+  if (argc > 0) {
+    if ((size_t)argc > SIZE_MAX / sizeof(JSValue)) {
+      JS_ThrowOutOfMemory(ctx);
+      return moonbit_quickjs_make_value(JS_EXCEPTION, context->runtime_owner);
+    }
+    if (argc <= 8) {
+      js_argv = stack_argv;
+    } else {
+      js_argv = malloc((size_t)argc * sizeof(JSValue));
+      if (js_argv == NULL) {
+        JS_ThrowOutOfMemory(ctx);
+        return moonbit_quickjs_make_value(JS_EXCEPTION, context->runtime_owner);
+      }
+    }
+    for (i = 0; i < argc; i++) {
+      JSValueConst arg = moonbit_quickjs_require_value(argv[i]);
+      if (argv[i]->runtime_owner != context->runtime_owner) {
+        int32_t j;
+        for (j = 0; j < i; j++) {
+          JS_FreeValue(ctx, js_argv[j]);
+        }
+        if (js_argv != stack_argv) {
+          free(js_argv);
+        }
+        JS_ThrowTypeError(ctx, "Value belongs to a different Runtime");
+        return moonbit_quickjs_make_value(JS_EXCEPTION, context->runtime_owner);
+      }
+      /* Hold our own QuickJS refs across JS_Call so re-entrant host callbacks
+       * calling Value::destroy() on caller handles cannot trigger UAF. */
+      js_argv[i] = JS_DupValue(ctx, arg);
+    }
+  }
+  fn = JS_DupValue(ctx, raw_fn);
+  recv = JS_DupValue(ctx, raw_recv);
+  result = JS_Call(ctx, fn, recv, (int)argc, js_argv);
+  JS_FreeValue(ctx, recv);
+  JS_FreeValue(ctx, fn);
+  if (js_argv != NULL) {
+    for (i = 0; i < argc; i++) {
+      JS_FreeValue(ctx, js_argv[i]);
+    }
+    if (js_argv != stack_argv) {
+      free(js_argv);
+    }
+  }
+  return moonbit_quickjs_make_value(result, context->runtime_owner);
+}
