@@ -292,3 +292,189 @@ MOONBIT_FFI_EXPORT int32_t moonbit_quickjs_value_detach_array_buffer(
   JS_DetachArrayBuffer(ctx, moonbit_quickjs_require_value(value));
   return 0;
 }
+
+static int moonbit_quickjs_error_message_equals(
+  JSContext *ctx,
+  JSValueConst exc,
+  const char *expected
+) {
+  JSValue msg = JS_GetPropertyStr(ctx, exc, "message");
+  const char *text;
+  int eq = 0;
+
+  if (JS_IsException(msg)) {
+    JS_FreeValue(ctx, JS_GetException(ctx));
+    return 0;
+  }
+  text = JS_ToCString(ctx, msg);
+  if (text != NULL) {
+    eq = strcmp(text, expected) == 0;
+    JS_FreeCString(ctx, text);
+  }
+  JS_FreeValue(ctx, msg);
+  return eq;
+}
+
+MOONBIT_FFI_EXPORT int32_t moonbit_quickjs_value_is_array_buffer(
+  moonbit_quickjs_context_t *context,
+  moonbit_quickjs_value_t *value
+) {
+  JSContext *ctx = moonbit_quickjs_require_context(context);
+  JSValueConst raw = moonbit_quickjs_require_value(value);
+  size_t len = 0;
+  int had_exc;
+  JSValue saved_exc = JS_UNDEFINED;
+  uint8_t *ptr;
+  int32_t ok;
+
+  if (!JS_IsObject(raw)) {
+    return 0;
+  }
+  had_exc = JS_HasException(ctx);
+  if (had_exc) {
+    saved_exc = JS_GetException(ctx);
+  }
+  ptr = JS_GetArrayBuffer(ctx, &len, raw);
+  ok = !(ptr == NULL && JS_HasException(ctx));
+  if (!ok) {
+    JS_FreeValue(ctx, JS_GetException(ctx));
+  }
+  if (had_exc) {
+    JS_Throw(ctx, saved_exc);
+  }
+  return ok;
+}
+
+MOONBIT_FFI_EXPORT int32_t moonbit_quickjs_value_is_typed_array(
+  moonbit_quickjs_context_t *context,
+  moonbit_quickjs_value_t *value
+) {
+  JSContext *ctx = moonbit_quickjs_require_context(context);
+  JSValueConst raw = moonbit_quickjs_require_value(value);
+  int had_exc;
+  JSValue saved_exc = JS_UNDEFINED;
+  JSValue ab;
+  int32_t ok;
+
+  if (!JS_IsObject(raw)) {
+    return 0;
+  }
+  had_exc = JS_HasException(ctx);
+  if (had_exc) {
+    saved_exc = JS_GetException(ctx);
+  }
+  ab = JS_GetTypedArrayBuffer(ctx, raw, NULL, NULL, NULL);
+  if (JS_IsException(ab)) {
+    JS_FreeValue(ctx, JS_GetException(ctx));
+    ok = 0;
+  } else {
+    JS_FreeValue(ctx, ab);
+    ok = 1;
+  }
+  if (had_exc) {
+    JS_Throw(ctx, saved_exc);
+  }
+  return ok;
+}
+
+MOONBIT_FFI_EXPORT moonbit_bytes_t moonbit_quickjs_value_to_binary_bytes(
+  moonbit_quickjs_context_t *context,
+  moonbit_quickjs_value_t *value,
+  int32_t *out_len
+) {
+  JSContext *ctx = moonbit_quickjs_require_context(context);
+  JSValueConst raw = moonbit_quickjs_require_value(value);
+  size_t byte_offset = 0;
+  size_t byte_length = 0;
+  size_t ab_len = 0;
+  uint8_t *ab_ptr = NULL;
+  int had_exc;
+  JSValue saved_exc = JS_UNDEFINED;
+  JSValue ta_ab;
+  JSValue ta_exc;
+  moonbit_bytes_t bytes;
+
+  if (!JS_IsObject(raw)) {
+    JS_ThrowTypeError(ctx, "expected an attached ArrayBuffer or TypedArray");
+    *out_len = -1;
+    return moonbit_make_bytes_raw(0);
+  }
+
+  had_exc = JS_HasException(ctx);
+  if (had_exc) {
+    saved_exc = JS_GetException(ctx);
+  }
+
+  ta_ab = JS_GetTypedArrayBuffer(ctx, raw, &byte_offset, &byte_length, NULL);
+  if (!JS_IsException(ta_ab)) {
+    ab_ptr = JS_GetArrayBuffer(ctx, &ab_len, ta_ab);
+    if (ab_ptr == NULL && JS_HasException(ctx)) {
+      JS_FreeValue(ctx, ta_ab);
+      if (had_exc) {
+        JS_FreeValue(ctx, saved_exc);
+      }
+      *out_len = -1;
+      return moonbit_make_bytes_raw(0);
+    }
+    if (byte_offset > ab_len || byte_length > ab_len - byte_offset ||
+        byte_length > (size_t)INT32_MAX) {
+      JS_FreeValue(ctx, ta_ab);
+      if (had_exc) {
+        JS_FreeValue(ctx, saved_exc);
+      }
+      JS_ThrowRangeError(ctx, "typed array view exceeds buffer bounds");
+      *out_len = -1;
+      return moonbit_make_bytes_raw(0);
+    }
+    bytes = moonbit_make_bytes_raw((int32_t)byte_length);
+    if (byte_length > 0 && ab_ptr != NULL) {
+      memcpy(bytes, ab_ptr + byte_offset, byte_length);
+    }
+    JS_FreeValue(ctx, ta_ab);
+    if (had_exc) {
+      JS_Throw(ctx, saved_exc);
+    }
+    *out_len = (int32_t)byte_length;
+    return bytes;
+  }
+
+  /* Hold the TypedArray error so detached/OOB TypedArrays keep their error
+   * message instead of being masked by "ArrayBuffer object expected". */
+  ta_exc = JS_GetException(ctx);
+
+  ab_ptr = JS_GetArrayBuffer(ctx, &ab_len, raw);
+  if (ab_ptr == NULL && JS_HasException(ctx)) {
+    JSValue ab_exc = JS_GetException(ctx);
+    if (had_exc) {
+      JS_FreeValue(ctx, saved_exc);
+    }
+    if (!moonbit_quickjs_error_message_equals(ctx, ta_exc, "not a TypedArray")) {
+      JS_FreeValue(ctx, ab_exc);
+      JS_Throw(ctx, ta_exc);
+    } else {
+      JS_FreeValue(ctx, ta_exc);
+      JS_Throw(ctx, ab_exc);
+    }
+    *out_len = -1;
+    return moonbit_make_bytes_raw(0);
+  }
+  JS_FreeValue(ctx, ta_exc);
+
+  if (ab_len > (size_t)INT32_MAX) {
+    if (had_exc) {
+      JS_FreeValue(ctx, saved_exc);
+    }
+    JS_ThrowRangeError(ctx, "ArrayBuffer exceeds maximum MoonBit Bytes length");
+    *out_len = -1;
+    return moonbit_make_bytes_raw(0);
+  }
+  bytes = moonbit_make_bytes_raw((int32_t)ab_len);
+  if (ab_len > 0 && ab_ptr != NULL) {
+    memcpy(bytes, ab_ptr, ab_len);
+  }
+  if (had_exc) {
+    JS_Throw(ctx, saved_exc);
+  }
+  *out_len = (int32_t)ab_len;
+  return bytes;
+}
