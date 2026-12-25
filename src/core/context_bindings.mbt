@@ -212,3 +212,50 @@ extern "C" fn quickjs_value_detach_array_buffer(
   context : Context,
   value : Value,
 ) -> Int32 = "moonbit_quickjs_value_detach_array_buffer"
+
+///|
+/// Compiles JavaScript source (script or standalone ES module) directly to bytecode.
+#borrow(context, code, filename, out_len)
+extern "C" fn quickjs_context_compile_bytecode(
+  context : Context,
+  code : Bytes,
+  code_len : Int32,
+  filename : Bytes,
+  is_module : Int32,
+  out_len : Ref[Int32],
+) -> Bytes = "moonbit_quickjs_context_compile_bytecode"
+
+///|
+/// Serializes a compiled function or module value into QuickJS bytecode.
+#borrow(context, value, out_len)
+extern "C" fn quickjs_context_write_object_bytecode(
+  context : Context,
+  value : Value,
+  out_len : Ref[Int32],
+) -> Bytes = "moonbit_quickjs_context_write_object_bytecode"
+
+///|
+/// Deserializes QuickJS bytecode into a function or module value.
+#borrow(context, bytecode)
+extern "C" fn quickjs_context_read_object_bytecode(
+  context : Context,
+  bytecode : Bytes,
+  bytecode_len : Int32,
+  rom_data : Int32,
+) -> Value = "moonbit_quickjs_context_read_object_bytecode"
+
+///|
+/// Instantiates and evaluates a compiled bytecode function or ES module.
+#borrow(context, func_obj)
+extern "C" fn quickjs_context_eval_function(
+  context : Context,
+  func_obj : Value,
+) -> Value = "moonbit_quickjs_context_eval_function"
+
+///|
+/// Returns the module namespace object for an ES module handle.
+#borrow(context, module_value)
+extern "C" fn quickjs_context_module_namespace(
+  context : Context,
+  module_value : Value,
+) -> Value = "moonbit_quickjs_context_module_namespace"

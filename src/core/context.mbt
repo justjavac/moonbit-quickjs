@@ -679,3 +679,159 @@ pub fn Context::promise_result(self : Context, value : Value) -> Value {
 pub fn Context::detach_array_buffer(self : Context, value : Value) -> Unit {
   ignore(quickjs_value_detach_array_buffer(self, value))
 }
+
+///|
+/// Serializes a compiled function or ES module value into QuickJS bytecode.
+///
+/// Combine `Context::eval(..., flags=eval_type_module | eval_flag_compile_only)`
+/// (or use `Context::compile()`) to produce a bytecode payload that can be
+/// embedded in a native binary and loaded with `Context::read_object_bytecode()`
+/// or `Runtime::set_bytecode_module_loader()`.
+pub fn Context::write_object_bytecode(
+  self : Context,
+  value : Value,
+) -> Result[Bytes, QuickJsError] {
+  let length = Ref(0)
+  let bytes = quickjs_context_write_object_bytecode(self, value, length)
+  if length.val < 0 {
+    Err(error_from_context(self))
+  } else {
+    Ok(bytes)
+  }
+}
+
+///|
+/// Compiles JavaScript source code directly to serialized QuickJS bytecode.
+///
+/// Set `is_module=true` to compile an ES module. Its internal module name is
+/// set to `filename`, which must match the normalized specifier requested by
+/// `Runtime::set_bytecode_module_loader()`.
+///
+/// # Example
+/// ```mbt check
+/// test {
+///   let runtime = @core.Runtime::new()
+///   defer runtime.destroy()
+///   let context = runtime.new_context()
+///   defer context.destroy()
+///
+///   match context.compile("20 + 22") {
+///     Ok(bc) =>
+///       match context.eval_bytecode(bc) {
+///         Ok(v) => {
+///           defer v.destroy()
+///           inspect(v.to_int32(context), content="42")
+///         }
+///         Err(err) => fail(err.message())
+///       }
+///     Err(err) => fail(err.message())
+///   }
+/// }
+/// ```
+pub fn Context::compile(
+  self : Context,
+  code : String,
+  filename~ : String = "<eval>",
+  is_module~ : Bool = false,
+) -> Result[Bytes, QuickJsError] {
+  let code_bytes = @ffi.to_cstr(code)
+  let filename_bytes = @ffi.to_cstr(filename)
+  let length = Ref(0)
+  let bytes = quickjs_context_compile_bytecode(
+    self,
+    code_bytes,
+    cstr_len(code_bytes),
+    filename_bytes,
+    if is_module {
+      1
+    } else {
+      0
+    },
+    length,
+  )
+  if length.val < 0 {
+    Err(error_from_context(self))
+  } else {
+    Ok(bytes)
+  }
+}
+
+///|
+/// Deserializes QuickJS bytecode back into a compiled function or ES module handle.
+///
+/// Only load trusted bytecode produced by the exact same QuickJS version. When
+/// `rom_data` is `true`, `JS_READ_OBJ_ROM_DATA` is enabled and the owning
+/// `Runtime` pins `bytecode` until the runtime is destroyed.
+pub fn Context::read_object_bytecode(
+  self : Context,
+  bytecode : Bytes,
+  rom_data~ : Bool = false,
+) -> Result[Value, QuickJsError] {
+  let value = quickjs_context_read_object_bytecode(
+    self,
+    bytecode,
+    bytecode.length(),
+    if rom_data {
+      1
+    } else {
+      0
+    },
+  )
+  if value.is_exception() {
+    value.destroy()
+    Err(error_from_context(self))
+  } else {
+    Ok(value)
+  }
+}
+
+///|
+/// Resolves (for ES modules) and evaluates a compiled function or module handle.
+///
+/// The caller retains ownership of `func_obj` (for example, to retrieve exports
+/// via `Context::module_namespace(func_obj)` after evaluating an ES module) and
+/// should still destroy both `func_obj` and the returned result handle.
+pub fn Context::eval_function(
+  self : Context,
+  func_obj : Value,
+) -> Result[Value, QuickJsError] {
+  let value = quickjs_context_eval_function(self, func_obj)
+  if value.is_exception() {
+    value.destroy()
+    Err(error_from_context(self))
+  } else {
+    Ok(value)
+  }
+}
+
+///|
+/// Deserializes and evaluates QuickJS bytecode in a single call.
+pub fn Context::eval_bytecode(
+  self : Context,
+  bytecode : Bytes,
+  rom_data~ : Bool = false,
+) -> Result[Value, QuickJsError] {
+  match self.read_object_bytecode(bytecode, rom_data~) {
+    Err(err) => Err(err)
+    Ok(func_obj) => {
+      defer func_obj.destroy()
+      self.eval_function(func_obj)
+    }
+  }
+}
+
+///|
+/// Returns the module namespace object (`default` and named exports) for a
+/// compiled and evaluated ES module handle.
+pub fn Context::module_namespace(
+  self : Context,
+  module_value : Value,
+) -> Result[Value, QuickJsError] {
+  let ns = quickjs_context_module_namespace(self, module_value)
+  if ns.is_exception() {
+    ns.destroy()
+    Err(error_from_context(self))
+  } else {
+    Ok(ns)
+  }
+}

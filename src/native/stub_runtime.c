@@ -1,7 +1,58 @@
 #include "stub_internal.h"
 
+void moonbit_quickjs_clear_callback_loaders(
+  moonbit_quickjs_runtime_t *runtime
+) {
+  if (runtime == NULL) {
+    return;
+  }
+  if (runtime->module_handler != NULL) {
+    moonbit_decref(runtime->module_handler);
+    runtime->module_handler = NULL;
+  }
+  runtime->module_dispatch = NULL;
+  if (runtime->bytecode_module_handler != NULL) {
+    moonbit_decref(runtime->bytecode_module_handler);
+    runtime->bytecode_module_handler = NULL;
+  }
+  runtime->bytecode_module_dispatch = NULL;
+  runtime->bytecode_module_rom_data = 0;
+}
+
+int32_t moonbit_quickjs_runtime_pin_rom_buffer(
+  moonbit_quickjs_runtime_t *runtime,
+  moonbit_bytes_t bytes
+) {
+  if (runtime == NULL || bytes == NULL) {
+    return -1;
+  }
+  if (runtime->rom_buffer_count == runtime->rom_buffer_capacity) {
+    int32_t next_cap;
+    moonbit_bytes_t *grown;
+    if (runtime->rom_buffer_capacity > INT32_MAX / 2) {
+      return -1;
+    }
+    next_cap = runtime->rom_buffer_capacity == 0
+      ? 8
+      : runtime->rom_buffer_capacity * 2;
+    grown = realloc(
+      runtime->rom_buffers,
+      (size_t)next_cap * sizeof(moonbit_bytes_t)
+    );
+    if (grown == NULL) {
+      return -1;
+    }
+    runtime->rom_buffers = grown;
+    runtime->rom_buffer_capacity = next_cap;
+  }
+  moonbit_incref(bytes);
+  runtime->rom_buffers[runtime->rom_buffer_count++] = bytes;
+  return 0;
+}
+
 void moonbit_quickjs_runtime_finalize(void *self) {
   moonbit_quickjs_runtime_t *runtime = self;
+  int32_t index;
 
   if (runtime == NULL || runtime->magic != MOONBIT_QUICKJS_RUNTIME_MAGIC) {
     return;
@@ -10,6 +61,16 @@ void moonbit_quickjs_runtime_finalize(void *self) {
     JS_FreeRuntime(runtime->runtime);
     runtime->runtime = NULL;
   }
+  for (index = 0; index < runtime->rom_buffer_count; index++) {
+    if (runtime->rom_buffers[index] != NULL) {
+      moonbit_decref(runtime->rom_buffers[index]);
+    }
+  }
+  free(runtime->rom_buffers);
+  runtime->rom_buffers = NULL;
+  runtime->rom_buffer_count = 0;
+  runtime->rom_buffer_capacity = 0;
+
   if (runtime->interrupt_flag != NULL) {
     moonbit_decref(runtime->interrupt_flag);
     runtime->interrupt_flag = NULL;
@@ -18,15 +79,11 @@ void moonbit_quickjs_runtime_finalize(void *self) {
     moonbit_decref(runtime->last_job_context);
     runtime->last_job_context = NULL;
   }
-  if (runtime->module_handler != NULL) {
-    moonbit_decref(runtime->module_handler);
-    runtime->module_handler = NULL;
-  }
+  moonbit_quickjs_clear_callback_loaders(runtime);
   if (runtime->module_base_dir != NULL) {
     free(runtime->module_base_dir);
     runtime->module_base_dir = NULL;
   }
-  runtime->module_dispatch = NULL;
   runtime->magic = 0;
 }
 
@@ -66,7 +123,13 @@ moonbit_quickjs_runtime_t *moonbit_quickjs_make_runtime(JSRuntime *runtime) {
   wrapped->last_job_context = NULL;
   wrapped->module_dispatch = NULL;
   wrapped->module_handler = NULL;
+  wrapped->bytecode_module_dispatch = NULL;
+  wrapped->bytecode_module_handler = NULL;
+  wrapped->bytecode_module_rom_data = 0;
   wrapped->module_base_dir = NULL;
+  wrapped->rom_buffers = NULL;
+  wrapped->rom_buffer_count = 0;
+  wrapped->rom_buffer_capacity = 0;
   return wrapped;
 }
 
@@ -251,6 +314,9 @@ moonbit_quickjs_runtime_take_job_context(
   alias->host_callbacks = NULL;
   alias->host_callback_count = 0;
   alias->host_callback_capacity = 0;
+  alias->module_states = NULL;
+  alias->module_state_count = 0;
+  alias->module_state_capacity = 0;
   moonbit_incref(alias->runtime_owner);
 
   moonbit_decref(source);
