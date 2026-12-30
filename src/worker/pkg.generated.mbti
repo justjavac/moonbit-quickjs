@@ -1,0 +1,43 @@
+// Generated file, DON'T EDIT IT
+package "justjavac/quickjs/worker"
+
+import {
+  "justjavac/quickjs/core",
+}
+
+// Values
+pub fn stack_avail_bytes() -> Int64
+
+pub fn watchdog_start(@core.InterruptFlag, Int64) -> Watchdog
+
+// Errors
+
+// Types and methods
+pub struct Watchdog {
+  mut handle : UInt64
+}
+pub fn Watchdog::stop(Self) -> Unit
+
+pub struct Worker {
+  mut handle : UInt64
+}
+pub fn Worker::add_script(Self, String, String) -> Bool
+pub fn Worker::cancel(Self) -> Unit
+pub fn Worker::close(Self) -> Unit
+pub fn Worker::new() -> Self
+pub fn Worker::poll(Self) -> WorkerState
+pub fn Worker::set_expression(Self, String, filename? : String) -> Bool
+pub fn Worker::set_input_json(Self, String, global_name? : String) -> Bool
+pub fn Worker::start(Self, timeout_ms? : Int64, thread_stack_bytes? : Int64, heap_limit_bytes? : Int64, js_stack_limit_bytes? : Int64) -> Bool
+pub fn Worker::take_result(Self) -> String
+pub fn Worker::wait(Self, timeout_ms? : Int64) -> WorkerState
+
+pub(all) enum WorkerState {
+  Running
+  Succeeded
+  Failed
+}
+
+// Type aliases
+
+// Traits

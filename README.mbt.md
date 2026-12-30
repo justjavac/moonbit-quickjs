@@ -9,6 +9,7 @@ MoonBit bindings for the [QuickJS](https://bellard.org/quickjs/) JavaScript engi
 - Clear ownership: `Runtime`, `Context`, and `Value` manage the allocator and job queue, execution scope, and JavaScript values respectively
 - Safe by design: `Result`-based error APIs, scoped lifetime helpers, interrupt flags, intrinsic allowlists, and an ES module loader
 - Broad coverage: script evaluation, JSON interop, object/array property access, Promise jobs, host callbacks, and NUL-safe strings
+- Background workers: optional `justjavac/quickjs/worker` subpackage with large-stack threads, JSON input, Promise pumping, timeout/cancel, watchdog timers, and native stack probing
 
 ## Usage
 

@@ -24,6 +24,7 @@ files, no Node.js prebuild script, and nothing to install before `moon add`.
 - Length-aware string boundaries that preserve embedded NUL bytes
 - Routines for evaluation, JSON parsing, property access, and Promise jobs
 - Host callbacks exposed as JavaScript globals with JSON argument and result bridging
+- Optional `justjavac/quickjs/worker` subpackage for large-stack background execution with JSON input, Promise pumping, timeout/cancel, watchdog timers, and native stack probing
 
 ## Supported Targets and Platforms
 
